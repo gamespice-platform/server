@@ -188,10 +188,9 @@ func current_map() -> String:
 	return _current_map
 
 
-## Called by the running game whenever its map changes. "" clears it.
-##
-## [param groups] (API 19) are the map's GameSpice Cloud download groups, sent to a client joining from now on
-## beside the game's own (see [method current_content_groups]). Drops the query cache too (duck-typed).
+## Called by the running game whenever its map changes. "" clears it. [param groups] (API 19) are the map's GameSpice Cloud
+## download groups, sent to a client joining from now on beside the game's own (see [method current_content_groups]).
+## Drops the query cache too (duck-typed).
 func set_current_map(map_id: String, groups: PackedStringArray = PackedStringArray()) -> void:
 	if map_id == _current_map and groups == _current_map_groups:
 		return

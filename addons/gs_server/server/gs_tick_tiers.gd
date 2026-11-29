@@ -1,18 +1,9 @@
 class_name GSTickTiers
 extends RefCounted
 
-## A table mapping a player count to a tick rate, from one string:
-## [code]players<=32:66,<=64:33,else:22[/code]
-##
-## [b]Why.[/b] A server's cost is per player per tick, so the rate a server can hold falls as it fills
-## (measured on Fatal Contact: ~16-20 players at 66 Hz, ~16-28 at 33 Hz, ~32-48 at 22 Hz on one core).
-## An operator who wants 128 slots picks the rate by the slot count instead of by hand.
-##
-## [b]Grammar.[/b] Comma-separated tiers, first match wins. A tier is [code][players]<=N:RATE[/code]
-## (the [code]players[/code] word is optional) or [code]else:RATE[/code] / [code]RATE[/code] alone as the catch-all.
-## A rate below [constant MIN_RATE] is refused (the table is "off" and [member error] says so); there is
-## no upper bound. An empty string is "off".
-## A string that does not parse is "off" too ([member error] says why), never a half-read table.
+## A table mapping a player count to a tick rate, from one string: [code]players<=32:66,<=64:33,else:22[/code].
+## Comma-separated tiers, first match wins; an empty string, a rate below [constant MIN_RATE] or anything that does not
+## parse is "off" ([member error] says why), never a half-read table. Why and full grammar: docs/boot.md, "sv_tickrate_tiers".
 
 ## The slowest rate a table may name.
 const MIN_RATE := 15

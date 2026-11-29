@@ -151,13 +151,9 @@ static func module_root_of(path: String) -> String:
 	return dir
 
 
-## A failed module load, with the script errors under the module's root added to its message.
-## Without them the log carries only what the module concluded ("A game has to supply the bridge
-## ...") while the cause, a script of the game that no longer compiles against the installed
-## addons, was printed once, earlier, among the boot output. [param known_cause] is true when the
-## module script itself did not compile, so a broken script is the cause; for a module that refused
-## on its own the broken scripts are listed as found, not as the cause (a client-only or tool
-## script may be broken without being why the module refused).
+## A failed module load, with the script errors under the module's root added, so the cause sits beside the module's own
+## conclusion instead of earlier in the boot output. [param known_cause]: the module script itself did not compile; when
+## false the broken scripts are listed as found, not as the cause (see docs/console.md, "A module that fails to load").
 static func with_script_errors(failed: GSResult, path: String, known_cause := true) -> GSResult:
 	if failed.ok:
 		return failed

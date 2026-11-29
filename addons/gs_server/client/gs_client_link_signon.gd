@@ -258,11 +258,9 @@ func _on_content_sync(_peer_id: int, info: Dictionary) -> void:
 	send_kind(GSEnvelope.CONTENT_READY, {"content_key": content_key})
 
 
-## Adds the server's content addresses after the client's own (a LAN mirror still wins). Only
-## somewhere to ask: the manifest must still carry a signature from a key the client holds.
-## Duck-typed, since GameSpice Server does not depend on GameSpice Cloud.
-## The server's `client_content` suggestion as the lowest layer of the player's download settings. A payload with none clears
-## the last server's, so a hint never outlives the server that sent it. Duck-typed: gs-cloud is discovered, not imported.
+## The server's `client_content` suggestion as the lowest layer of the player's download settings (a LAN mirror still wins;
+## a manifest still needs a key the client holds). A payload with none clears the last server's, so a hint never outlives
+## the server that sent it. Duck-typed: gs-cloud is discovered, not imported.
 func _adopt_content_hint(cloud: Object, info: Dictionary) -> void:
 	var content: Variant = cloud.get("content")
 	if not (content is Object) or (content as Object).get("resolver") == null:

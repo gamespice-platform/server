@@ -1,13 +1,8 @@
 extends Node
 
-## A game module whose net bridge no longer compiles against the installed addons must fail to
-## load with the bridge's parse error in the result, not only the module's own conclusion. This is
-## game-hungario 0.1.19 on 2026-11-19: `var net_id := identity.net_id` stopped inferring once
-## gs-net typed `identity` as Node, the bridge came back null and the host logged only "A game
-## has to supply the bridge between itself and the netcode."
-##
-## Run by examples/module_load_error_check.sh, not as a suite: the fixture prints a real Parse
-## Error, which the suite runner rightly fails on.
+## A game module whose net bridge does not compile against the installed addons must fail to load with the bridge's
+## parse error in the result, not only the module's own conclusion (case: docs/testing.md). Run by
+## examples/module_load_error_check.sh, not as a suite: the fixture prints a real Parse Error, which a suite fails on.
 
 const ROOT := "user://module_load_error"
 const NETCODE := "A game has to supply the bridge between itself and the netcode."
@@ -107,7 +102,7 @@ func _ready() -> void:
 	)
 
 	# The production path: the same broken game delivered as a pack mounted under res://gs_cloud/. A pack published
-	# without a site claim mounts at res://gs_cloud/<id>/<version> (no owner), and its root is still found by game.yml.
+	# without a site claim mounts at res://gs_cloud/<id>/<version> (no owner); game.yml still locates its root.
 	var mounted := _mount_game("mod-load-mounted", "0.0.1", BRIDGE_UNTYPED)
 	var m_res: GSResult = await server.modules.load_module(mounted + "/scripts/module.gd")
 	var m_text := str(m_res.error) if not m_res.ok else ""

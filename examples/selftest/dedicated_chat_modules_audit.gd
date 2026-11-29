@@ -304,11 +304,9 @@ func _on_spawn(_e: GSEvent) -> void:
 
 	await _test_module_export_layout()
 
-	# A module that does not compile must come back as a failed result, not abort the coroutine.
-	# The script is put in the resource cache uncompiled: parsing from disk prints a SCRIPT ERROR,
-	# which gs-ci fails a suite for, so the file on disk compiles (the host re-parses it to name
-	# the error; examples/module_load_error_check.sh covers a real parse error). The
-	# `can_instantiate()` guard stays armed.
+	# A module that does not compile must come back as a failed result, not abort the coroutine. The cached script is
+	# uncompiled while the file on disk compiles, since a disk parse error fails the suite (module_load_error_check.sh
+	# covers a real one). The `can_instantiate()` guard stays armed.
 	GSPaths.write_text(
 		"user://example/unlinked_module.gd",
 		"extends GSModule\n"

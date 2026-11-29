@@ -111,10 +111,9 @@ extends GSConfig
 ## and the pool is shared with the engine; raise it on a big box that runs one server.
 @export_range(0, 64, 1, "or_greater") var worker_threads_auto_max: int = 8
 
-## Build each player's snapshot on the workers (cvar [code]sv_threads_net[/code]). On by default: GameSpice Net's snapshot_bench
-## (native core, 213 NPCs) measured byte-identical payloads and a build 2 to 4 times cheaper at 64 and 100 players.
-## Nothing runs on workers where [method GSParallel.available] is false (the web) or [member worker_threads] is 0.
-## The game's wiring copies [method net_snapshot_workers] into [code]GSNetConfig.snapshot_workers[/code]; GameSpice Net does not depend on this addon.
+## Build each player's snapshot on the workers (cvar [code]sv_threads_net[/code]). On by default: byte-identical payloads, 2-4x
+## cheaper at 64-100 players. Off where [method GSParallel.available] is false (the web) or [member worker_threads] is 0. The game
+## copies [method net_snapshot_workers] into [code]GSNetConfig.snapshot_workers[/code] (see docs/boot.md, "Worker threads").
 @export var threads_net: bool = true
 
 ## Run NPC decisions and path searches on the workers (cvar [code]sv_threads_npc[/code], live), for brains that

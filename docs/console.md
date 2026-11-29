@@ -46,6 +46,10 @@ server.console.add_source(GSLogCommands.new(router), GSAdminFlags.GENERIC)
 
 `GSGameDescriptor.cvars` are applied when a game loads, in two passes: GameSpice Server does not load a module for a game, so a host that ties a module to a game registers that module's cvars on `game_loaded`, after the descriptor's first pass. `_apply_descriptor_cvars` treats an unregistered name as deferred (reported once as a count), and `reapply_descriptor_cvars()` is the second pass a host makes once its module is up, where an unknown name is wrong. A registered cvar refusing its value is a warning on both passes.
 
+### A module that fails to load
+
+`GSModuleHost.with_script_errors` adds the script errors under the module's root to a failed load. Without them the log carries only what the module concluded ("A game has to supply the bridge ...") while the cause, a game script that no longer compiles against the installed addons, was printed once, earlier, among the boot output. `known_cause` is true when the module script itself did not compile, so a broken script is the cause; for a module that refused on its own the broken scripts are listed as found, not as the cause, because a client-only or tool script may be broken without being why the module refused. `examples/module_load_error_check.sh` covers it (see [testing.md](testing.md)).
+
 ## Naming a player
 
 `find_sessions` is what every admin command resolves through, in this order:

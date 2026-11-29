@@ -47,10 +47,9 @@ static func _report(setting: String, limit: int, got: int) -> void:
 	GSLog.error("notice", "notice content over %s; cut or dropped (0 lifts the limit)" % setting, {
 		"setting": setting, "limit": limit, "got": got})
 
-## Longest countdown a notice can carry, in seconds; 0 = no limit. The default is an hour: it
-## is already longer than anything a HUD line is for, and a value past it is far more likely
-## to be milliseconds sent as seconds. A countdown past it is refused (no countdown, logged),
-## not cut down to it. A game that wants longer sets this at startup.
+## Longest countdown a notice can carry, in seconds; 0 = no limit. An hour by default: a value past it is far more likely
+## milliseconds sent as seconds than a real countdown, so it is refused (no countdown, logged), not cut down to it.
+## A game that wants longer sets this at startup.
 static var max_seconds: float = 3600.0
 
 ## Largest [member data], encoded. Past this it is dropped whole, not cut: half a tree needs
@@ -257,6 +256,9 @@ static func _bounded_seconds(value: float) -> float:
 	if is_nan(value) or is_inf(value) or value < 0.0:
 		return -1.0
 	if max_seconds > 0.0 and value > max_seconds:
-		push_warning("GSNotice: countdown of %s s refused, it is past max_seconds (%s); the notice has no countdown." % [value, max_seconds])
+		GSLog.warn(
+			"notice",
+			"countdown of %s s refused, it is past max_seconds (%s); the notice has no countdown." % [value, max_seconds]
+		)
 		return -1.0
 	return value

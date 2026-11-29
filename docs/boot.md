@@ -33,6 +33,18 @@ Changing the tick rate used to mean a restart that disconnected everybody. Befor
 
 The family's tickrate chain is `sv_tickrate` → `Engine.physics_ticks_per_second` → the game.
 
+## `sv_tickrate_tiers`: the rate by player count
+
+`GSTickTiers` reads one string such as `players<=32:66,<=64:33,else:22` (off by default; when set it overrides `sv_tickrate`). The slot count picks the rate at start, the players present pick it at each game change.
+
+- **Why.** A server's cost is per player per tick, so the rate it can hold falls as it fills (measured on Fatal Contact: ~16-20 players at 66 Hz, ~16-28 at 33 Hz, ~32-48 at 22 Hz on one core). An operator who wants 128 slots picks the rate by slot count instead of by hand.
+- **Grammar.** Comma-separated tiers, first match wins. A tier is `[players]<=N:RATE` (the `players` word is optional) or `else:RATE` / `RATE` alone as the catch-all. A rate below `MIN_RATE` (15) is refused; there is no upper bound.
+- **Off, never half-read.** An empty string is off. A string that does not parse, or names a rate below the floor, is off too, and `error` says why.
+
+## Worker threads: `sv_threads_net`
+
+`sv_threads_net` (`GSServerConfig.threads_net`) builds each player's snapshot on the workers and is on by default: GameSpice Net's snapshot_bench (native core, 213 NPCs) measured byte-identical payloads and a build 2 to 4 times cheaper at 64 and 100 players. Nothing runs on workers where `GSParallel.available()` is false (the web) or `worker_threads` is 0. The game's wiring copies `net_snapshot_workers()` into `GSNetConfig.snapshot_workers`, because GameSpice Net does not depend on this addon.
+
 ## Hibernation: an empty server is idle, and its clocks wait
 
 `sv_hibernate_when_empty` (`GSServerConfig.hibernate_when_empty`, default 1, live) puts a server with no sessions into `HIBERNATING` (`hibernate_tickrate` ticks, `hibernate_frame_rate` frames) **from boot** and whenever the last session leaves; the first client to spawn wakes it.
