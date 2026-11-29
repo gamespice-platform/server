@@ -91,3 +91,7 @@ The envelope was the last coordinated protocol break: a client exported before i
 ## The metered peer and net_stat
 
 **The link's peer is metered**: `GSClientLink` wraps its multiplayer peer in GameSpice Core's `GSMeteredPeer` (invisible to `SceneMultiplayer`), and `net_meter()` returns it. The `heartbeat.ack` carries `"sv": {fps, var_ms, tick}`, the server's own frame, as a new key in a Dictionary, so either end may be older. GameSpice Menu's `GSMenuNetStat` (the `net_stat` overlay) reads `GSMeteredPeer.of(multiplayer.multiplayer_peer)` and never names GameSpice Server.
+
+## Download hints (`client_content`)
+
+`GSServerConfig.client_content` (a Dictionary, default empty = off) is a suggestion for how clients download this server's content, for example `{"throttle_bytes_per_sec": 2097152}`. When set, every `content_sync` payload carries it as `client_content`; when empty the key is absent, so an old client sees the payload it always saw. The client applies it as the lowest layer of the player's settings through `GSCloudServerHint.apply` (found at runtime, gs-cloud is optional) and clears the last server's hint when a payload has none. It can only lower what would download; the player's limits outrank it.

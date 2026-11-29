@@ -458,7 +458,7 @@ func content_sync_info(
 	content_key: String,
 	dependencies: PackedStringArray = PackedStringArray()
 ) -> Dictionary:
-	return {
+	var info := {
 		"manifest_url": manifest_url,
 		"content_groups": content_groups,
 		"content_key": content_key,
@@ -472,6 +472,10 @@ func content_sync_info(
 				# operator corrected the setting would otherwise keep the old answer until it reconnected.
 		"content_base_urls": config.content_base_urls,
 	}
+	# Off unless the operator set it, and absent rather than empty so an old client sees the payload it always did.
+	if not config.client_content.is_empty():
+		info["client_content"] = config.client_content.duplicate(true)
+	return info
 
 
 ## A client reporting content-sync progress.

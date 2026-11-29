@@ -335,6 +335,11 @@ var query_player_detail: String = "full"
 ## a manifest still needs a signature from a key the CLIENT trusts. The host sets it from the same setting as its content client.
 @export var content_base_urls: PackedStringArray = PackedStringArray()
 
+## A suggestion for how clients download this server's content, sent with every content sync as [code]client_content[/code]. Empty (the default) sends nothing.
+## Keys are the hintable fields of [code]GSCloudContentSettings.HINT_FIELDS[/code] (for example [code]{"throttle_bytes_per_sec": 2097152}[/code]).
+## Only a hint: the player's own limits outrank it and it can only lower what would otherwise download. Sizes are bytes here.
+@export var client_content: Dictionary = {}
+
 ## Let clients fetch content over the game connection when they cannot reach the content host. Costs bandwidth; see [GSCloudSourceNetchan].
 @export var allow_netchan_content: bool = true
 

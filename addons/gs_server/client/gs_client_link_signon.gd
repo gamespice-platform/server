@@ -217,6 +217,7 @@ func _on_content_sync(_peer_id: int, info: Dictionary) -> void:
 	_watch_cloud_progress(cloud)
 
 	_adopt_content_bases(cloud, info.get("content_base_urls", []))
+	_adopt_content_hint(cloud, info)
 
 	GSLog.info(
 		CHANNEL, "syncing content", {"content": content_key, "url": manifest_url}
@@ -260,6 +261,28 @@ func _on_content_sync(_peer_id: int, info: Dictionary) -> void:
 ## Adds the server's content addresses after the client's own (a LAN mirror still wins). Only
 ## somewhere to ask: the manifest must still carry a signature from a key the client holds.
 ## Duck-typed, since GameSpice Server does not depend on GameSpice Cloud.
+## The server's `client_content` suggestion as the lowest layer of the player's download settings. A payload with none clears
+## the last server's, so a hint never outlives the server that sent it. Duck-typed: gs-cloud is discovered, not imported.
+func _adopt_content_hint(cloud: Object, info: Dictionary) -> void:
+	var content: Variant = cloud.get("content")
+	if not (content is Object) or (content as Object).get("resolver") == null:
+		return
+	var hint: Variant = info.get("client_content", {})
+	# GSCloudServerHint is reached through the global class list rather than a hard reference.
+	var script: Script = null
+	for entry in ProjectSettings.get_global_class_list():
+		if entry["class"] == "GSCloudServerHint":
+			script = load(entry["path"])
+			break
+	if script == null:
+		return
+	var applied: Variant = script.call("apply", content.resolver, hint)
+	if applied is GSResult and not (applied as GSResult).ok:
+		GSLog.warn(CHANNEL, "the server's client_content hint was refused", {
+			"why": (applied as GSResult).error.message,
+		})
+
+
 func _adopt_content_bases(cloud: Object, urls: Variant) -> void:
 	# PackedStringArray is not an Array: the packed arrays are their own Variant types, so an `is Array`
 	# guard rejected exactly the value the config holds and the RPC carries, and the client silently
