@@ -2,10 +2,15 @@
 
 A console-driven dedicated server for Godot 4. It is the piece a server owner runs: console variables and commands, RCON, admin permissions with immunity, bans and mutes, hot-loadable modules, and switching games while players stay connected.
 
-## Install
+## Install / Getting started
 
 1. Get [Godot 4.7](https://godotengine.org/download).
 2. Either use [GameSpice Bootstrap](https://github.com/gamespice-platform/bootstrap), which clones every project and links the addons, or copy `addons/gs_core/` and `addons/gs_server/` into your project and enable both in *Project > Project Settings > Plugins*.
+
+```bash
+git clone https://github.com/gamespice-platform/server
+cp -r server/addons/gs_server your-project/addons/   # then enable the plugin (copy gs_core too)
+```
 
 ## Run a server
 
@@ -43,7 +48,7 @@ await link.connect_to_server("wss://play.example.com/game")
 
 The client downloads the content the current game needs (via GameSpice Cloud), loads the scene the server names and reports ready. The join flow is handled for you.
 
-## Features
+## What it does
 
 | Feature | What you get |
 | --- | --- |
@@ -101,6 +106,14 @@ All fourteen games vendor it:
 - [Look At Me](https://zeesgames.com/look-at-me)
 
 The whole collection is at [zeesgames.com](https://zeesgames.com).
+
+## Documentation
+
+- [`docs/README.md`](docs/README.md): index of the docs.
+- [`docs/boot.md`](docs/boot.md): boot, configuration and the tick rate.
+- [`docs/console.md`](docs/console.md): the console, commands and modules.
+- [`docs/signon.md`](docs/signon.md): joining, the signon stages and the client link.
+- [`docs/transports.md`](docs/transports.md): browsers over WebSocket and the desktop app over UDP in one match.
 
 ## Status
 
