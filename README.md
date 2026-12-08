@@ -104,17 +104,11 @@ The whole collection is at [zeesgames.com](https://zeesgames.com).
 
 ## Status
 
-GameSpice is large and still a big work in progress, in active development. A lot of it works, but it is not ready for general use yet. APIs, addon versions and layouts can change, so expect rough edges and breaking changes. No dates are promised.
+GameSpice is still a big work in progress and in active development. A lot of it works, but it is not ready yet.
 
-It is also a very large codebase: 94 public repositories in this organisation, many addons and many games built on them, and about 22,000 lines of code in this repo. That size is a big part of why things take time to finish and polish.
+GameSpice and the games built on it are now over 1.5 million lines of code as a whole. There is a lot to it, and that is a big part of why things take time. It is developed by one person right now, [gamemann](https://github.com/gamemann).
 
-- Works today: A console-driven dedicated server for Godot 4.
-- Tested: headless suite `dedicated_server.tscn`.
-- In use: games in Zee's Games run it on live servers.
-- Not ready: the API is still moving; the latest tag is `v0.1.39` and any tag can still bring breaking changes.
-- Problems and plans: [issue tracker](https://github.com/gamespice-platform/server/issues).
-
-Part of the [**GameSpice**](https://gamespice.net) platform: a family of Godot addons, alongside [GameSpice Core](https://github.com/gamespice-platform/core), [GameSpice Auth](https://github.com/gamespice-platform/auth) and [GameSpice Cloud](https://github.com/gamespice-platform/cloud). It is MIT licensed and built with Claude Code, with headless scenes under Testing such as `cfg_selftest` and `dedicated_server`. [Zee's Games](https://zeesgames.com) are built on the GameSpice addons and all of them vendor this addon. Report bugs on the [issue tracker](https://github.com/gamespice-platform/server/issues).
+Expect rough edges and breaking changes. No dates are promised. Report problems on the [issue tracker](https://github.com/gamespice-platform/server/issues).
 
 ## Licence
 
