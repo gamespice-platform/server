@@ -28,6 +28,23 @@ func _test_scoreboard_own_row() -> void:
 		server.release_session(s.peer_id)
 	made.clear()
 
+	# A row names its account (user_id) so a click can open the profile; a guest has none.
+	var acct := _adopt(5900, "198.51.100.9:1", "Acct")
+	acct.state = GSClientSession.State.SPAWNED
+	acct.local = false
+	acct.identity = GSAuthIdentityStub.make("backbone:acct5900", false)
+	var guest := _adopt(5901, "198.51.100.9:2", "Guest")
+	guest.state = GSClientSession.State.SPAWNED
+	guest.local = false
+	guest.identity = GSAuthIdentityStub.make("guest:g5901", true)
+	var rows: Array = server.scoreboard_snapshot(acct).players
+	var arow: Dictionary = rows.filter(func(r: Dictionary) -> bool: return int(r.peer) == acct.peer_id)[0]
+	var grow: Dictionary = rows.filter(func(r: Dictionary) -> bool: return int(r.peer) == guest.peer_id)[0]
+	_check("a row carries the account uid as user_id", str(arow.get("user_id", "")) == "backbone:acct5900")
+	_check("a guest's row has no user_id", not grow.has("user_id"))
+	server.release_session(acct.peer_id)
+	server.release_session(guest.peer_id)
+
 	# scoreboard_fields may overwrite "id"; the own row must still be matched by position.
 	for i in 40:
 		var s := _adopt(6000 + i, "198.51.100.2:%d" % i, "Q%d" % i)

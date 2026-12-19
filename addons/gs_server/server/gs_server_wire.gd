@@ -264,6 +264,9 @@ func scoreboard_snapshot(for_session: GSClientSession = null, trim: bool = true)
 			"key": player_key(session),
 			"peer": session.peer_id,
 		}
+		# The account behind the row, for a click on it (profile, friend, report). Absent for a bot and a guest.
+		if not session.local and session.is_account():
+			row["user_id"] = session.uid()
 		if scoreboard_fields.is_valid():
 			var more: Variant = scoreboard_fields.call(session)
 			if more is Dictionary:
