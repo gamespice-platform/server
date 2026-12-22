@@ -316,7 +316,24 @@ func resolve_transport() -> GSTransport:
 
 	# 0 is unlimited, which ENet can only express as its own ceiling.
 	transport.max_clients = max_players if max_players > 0 else GSTransportENet.ENET_MAX_PEERS
+	_leave_silence_to_the_server()
 	return transport
+
+
+## ENet's own limit (30 s) undercut [member client_timeout_sec] and [member load_timeout_sec], so a native client building a large
+## map in one frame was dropped at 30 s where a browser had its minute. The sweep decides, for both.
+func _leave_silence_to_the_server() -> void:
+	var enet := transport as GSTransportENet
+	var dual := transport as GSTransportDual
+	if dual != null:
+		if dual.enet == null:
+			dual.enet = GSTransportENet.new()
+		enet = dual.enet
+	if enet == null:
+		return
+	var patience := int(maxf(client_timeout_sec, load_timeout_sec) * 1000.0)
+	enet.peer_timeout_min_ms = maxi(enet.peer_timeout_min_ms, patience)
+	enet.peer_timeout_max_ms = maxi(enet.peer_timeout_max_ms, patience)
 
 
 func _build_transport() -> GSTransport:

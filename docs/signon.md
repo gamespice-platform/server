@@ -28,7 +28,7 @@ After authentication, the ban check and the slot, `GSServer` puts the session in
 
 ## A browser tab that is not on screen is not running
 
-A `SPAWNED` client is judged on silence: `sv_timeout` seconds without a packet and it is dropped. **A hidden browser tab sends nothing while its socket stays healthy**: the web main loop is driven by `requestAnimationFrame`, which the browser stops for a hidden tab, stopping `_process`, every `Timer` and the multiplayer poll together. A player who switched tabs was dropped about a minute in.
+A `SPAWNED` client is judged on silence: `sv_timeout` seconds without a packet and it is dropped. That holds on both transports: the config raises ENet's own peer timeout (30 s) to the longer of `client_timeout_sec` and `load_timeout_sec`, because a native client that builds a large map in one frame says nothing until it is done. **A hidden browser tab sends nothing while its socket stays healthy**: the web main loop is driven by `requestAnimationFrame`, which the browser stops for a hidden tab, stopping `_process`, every `Timer` and the multiplayer poll together. A player who switched tabs was dropped about a minute in.
 
 The client announces the switch from a `visibilitychange` listener (the `visibility` kind) and announces its return. `sv_background_grace` is the ceiling; `GSServer.set_session_background` applies the clamp and `silence_budget` is what the sweep asks. A backgrounded session wears a `B` in `status`. Any heartbeat clears the flag.
 

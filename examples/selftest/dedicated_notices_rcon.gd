@@ -480,6 +480,13 @@ func _test_web_transport_limits() -> void:
 	var auto := cfg.resolve_transport() as GSTransportAuto
 	_check("the built web-only transport carries them", auto != null and auto.websocket.outbound_buffer_exp == cfg.ws_outbound_buffer_exp)
 
+	# ENet's own 30 s dropped a client the server still gave a minute.
+	var dual_cfg := GSServerConfig.new()
+	dual_cfg.client_timeout_sec = 200.0
+	var dual := dual_cfg.resolve_transport() as GSTransportDual
+	_check("ENet never gives up before the server does", dual != null
+			and dual.enet.peer_timeout_max_ms == 200000 and dual.enet.peer_timeout_min_ms == 200000)
+
 	# A worst-case board: more rows than the cap, each with a long name.
 	var rows: Array = []
 	for i in server.SCOREBOARD_MAX_ROWS + 100:
