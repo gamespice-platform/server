@@ -42,6 +42,10 @@ Each is an envelope kind ([signon.md](signon.md#the-rpc-surface-is-frozen-dotenv
 - **`relay_fn` is a callable and `watch_relay` is duck-typed** (`is_carrying() -> bool`), because GameSpice Server must not name `GSChatRelay` from optional GameSpice Chat. Unset means no.
 - **It rides chat rather than the handshake**, because the relay may start with the game, after the challenge, and the answer must be re-sendable. The cost: a client listening on `chat_received` sees one payload that is not a line, so a suite counting chat lines must separate it by `kind`.
 
+## Finishing work before a quit: `drain_fns`
+
+`quit` waits for every callable in `GSServer.drain_fns` before the process ends. Append one that awaits its work and gives up by itself after a bounded time, such as `GSSaveCloud.flush_all`. A host that restarts the server itself calls `shutdown(reason)`, then `quit_when_drained(exit_code)` in place of `get_tree().quit(exit_code)`. A killed process waits for nothing.
+
 ## Replicated cvars: the server's rules on the client
 
 A cvar registered with `GSConVar.FLAG_REPLICATED` is one a client needs to predict correctly. The flag used to be declared and sent nowhere; now the server sends the whole table (`GSConsole.replicated_values()`) as `GSEnvelope.CVARS` on the control lane just before every `LOAD_GAME`, so a client's scene starts on the server's values, and sends a one-cvar delta to every client in LOADING or SPAWNED when one changes or a module registers one late. `GSClientLink` keeps `replicated_cvars`, answers `replicated_cvar(name, fallback)` and emits `replicated_cvar_changed(name, value)` once per new value. A protected cvar is never sent, replicated or not. The kind is optional: an older client is sent nothing and keeps its own defaults. The first user is GameSpice Combat's `mp_teammate_passthrough` (`GSCombatManager.follow_cvars(link)`).

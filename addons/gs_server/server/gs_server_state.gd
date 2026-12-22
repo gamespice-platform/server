@@ -193,6 +193,9 @@ var _warned_about_ban_source: bool = false
 ## How many clients one address may hold at once. See [GSAddressGuard].
 var address_guard: GSAddressGuard = null
 
+## Work a planned quit waits for, such as unsent saves: each is awaited by [method GSServer.quit_when_drained] and bounds its own time.
+var drain_fns: Array[Callable] = []
+
 var _sweep_accum: float = 0.0
 
 ## The server's frame time, smoothed, and how far frames stray from it, in milliseconds.

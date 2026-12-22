@@ -181,6 +181,19 @@ func shutdown(reason: String = "Server shutting down") -> void:
 	flush_log()
 
 
+## Awaits every [member drain_fns] entry in turn.
+func drain() -> void:
+	for entry: Callable in drain_fns.duplicate():
+		if entry.is_valid():
+			await entry.call()
+
+
+## Quits with [param code] once [method drain] has finished. Call it after [method shutdown] instead of [code]get_tree().quit()[/code].
+func quit_when_drained(code: int = 0) -> void:
+	await drain()
+	get_tree().quit(code)
+
+
 ## Writes out whatever the log destination is holding. Call on shutdown or before anything
 ## risky; a remote destination is started, not waited for (gs-log's [code]shutdown()[/code] waits).
 func flush_log() -> void:

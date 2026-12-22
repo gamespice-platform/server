@@ -172,7 +172,7 @@ static func _register_lifecycle(server: Node, console: GSConsole) -> void:
 			server.shutdown(reason)
 			# Deferred so the reply reaches an RCON client before the socket
 			# closes.
-			server.get_tree().quit.call_deferred(),
+			server.quit_when_drained.call_deferred(),
 		"Shut the server down.",
 		GSAdminFlags.ROOT
 	# `quit` ends the session for everybody and cannot be undone, so chat is refused it outright:

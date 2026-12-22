@@ -253,7 +253,10 @@ func _test_rcon_allow_list_live() -> void:
 		scan._log_refusal("198.51.100.%d" % n, "RCON connection refused: address not allowed")
 		scan._log_refusal("198.51.100.%d" % n, "RCON connection refused: address not allowed")
 	var before := scan._refusal_log.tracked_count() + scan._refusals_quiet.size()
-	await get_tree().create_timer(0.8).timeout
+	# By the clock the limiter reads: a scene timer also counts the slow frame it was made in, and ends early.
+	var until := Time.get_ticks_msec() + 800
+	while Time.get_ticks_msec() < until:
+		await get_tree().process_frame
 	scan._log_refusal("203.0.113.77", "RCON connection refused: address not allowed")
 	scan._log_refusal("203.0.113.77", "RCON connection refused: address not allowed")
 	_check("after the window only the live address is tracked (%d entries before, %d tracked and %d quiet after)" % [before, scan._refusal_log.tracked_count(), scan._refusals_quiet.size()],

@@ -521,6 +521,21 @@ func _test_boot_hibernation() -> void:
 	server._apply_tickrate()
 	_done()
 
+func _test_drain() -> void:
+	print("")
+	_section("[work a quit waits for]")
+	var ran: Array[String] = []
+	var slow := func() -> void:
+		await get_tree().process_frame
+		ran.append("slow")
+	var gone := Node.new()
+	server.drain_fns = [slow, gone.queue_free, func() -> void: ran.append("last")]
+	gone.free()
+	await server.drain()
+	_check("every entry is waited for, in order, and a freed owner's is skipped", ran == (["slow", "last"] as Array[String]))
+	server.drain_fns.clear()
+	_done()
+
 func _test_worker_threads() -> void:
 	print("")
 	_section("[worker threads]")
