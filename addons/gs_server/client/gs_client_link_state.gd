@@ -115,6 +115,11 @@ var _secure_rejoin: bool = false
 ## Seconds between heartbeats, which also measure ping.
 @export_range(0.5, 30.0, 0.5) var heartbeat_interval_sec: float = 2.0
 
+## Seconds without an answer after which heartbeats are sent reliably. 0 never does.
+## ENet throws unreliable packets away at the sender on a link it judges bad (its throttle), so a client still
+## playing could go silent and be dropped as timed out. A dead link answers neither kind and still times out.
+@export_range(0.0, 60.0, 0.5) var heartbeat_reliable_after_sec: float = 10.0
+
 ## Seconds to wait for the server's challenge before deciding it is never coming.
 ## A challenge that never arrives is the half of an RPC mismatch [GSSignon] cannot report, and the server's "Timed out while authenticating" blames the network;
 ## shorter than `sv_auth_timeout` so the end that can name the likely cause answers.
@@ -203,6 +208,8 @@ var _heartbeat: Timer = null
 var _signon_watchdog: Timer = null
 var _ping_sent_ms: int = 0
 var _ping_sent_usec: int = 0
+## When the server last answered a heartbeat, or this client began to play.
+var _heartbeat_answered_ms: int = 0
 var _ping_ms: int = -1
 var _password: String = ""
 var _connected: bool = false

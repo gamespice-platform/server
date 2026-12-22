@@ -201,6 +201,7 @@ func _enter_playing() -> void:
 	# for its input lead, and without early samples ping_ms stays -1 for two seconds, so the first commands arrive after their tick.
 	# A few early samples give the clock a round trip within one trip of joining, on WebSocket as well as ENet.
 	_early_heartbeats = EARLY_HEARTBEATS
+	_heartbeat_answered_ms = Time.get_ticks_msec()
 	_heartbeat.wait_time = EARLY_HEARTBEAT_SEC
 	_heartbeat.start()
 	_send_heartbeat()
@@ -302,7 +303,15 @@ func _send_heartbeat() -> void:
 	var meter := net_meter()
 	if meter != null:
 		meter.request_flush_stamp()
-	send_kind(GSEnvelope.HEARTBEAT, {"t": _ping_sent_ms}, GSEnvelope.Lane.UNRELIABLE)
+	var unanswered := (
+		heartbeat_reliable_after_sec > 0.0
+		and _ping_sent_ms - _heartbeat_answered_ms > heartbeat_reliable_after_sec * 1000.0
+	)
+	send_kind(
+		GSEnvelope.HEARTBEAT,
+		{"t": _ping_sent_ms},
+		GSEnvelope.Lane.CONTROL if unanswered else GSEnvelope.Lane.UNRELIABLE
+	)
 
 	if _early_heartbeats > 0:
 		_early_heartbeats -= 1
@@ -317,6 +326,7 @@ func _on_heartbeat_ack(_peer_id: int, payload: Dictionary) -> void:
 	var sent_ms := int(GSEnvelope.number(payload, "t", -1))
 	if sent_ms < 0:
 		return
+	_heartbeat_answered_ms = Time.get_ticks_msec()
 	# Wall clock in microseconds from where the packet left (the transport flush), not the frame that queued it.
 	var meter := net_meter()
 	var now_usec := Time.get_ticks_usec()

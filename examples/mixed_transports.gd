@@ -11,7 +11,7 @@ const DEAD_UDP_PORT := 27739
 const WORLD := preload("res://examples/fixtures/mixed_world.gd")
 
 ## How many checks a clean run makes; asserted, so a section that aborts part-way shows.
-const CHECKS := 26
+const CHECKS := 29
 
 
 var _outcomes: Dictionary = {}
@@ -48,6 +48,7 @@ func _run() -> void:
 			var fallback := await _test_blocked_udp_falls_back(browser, desktop)
 			if fallback != null:
 				await _test_a_leaver_disturbs_nobody(browser, desktop, fallback)
+				await _test_lost_unreliables_do_not_time_out()
 
 	_teardown()
 
@@ -340,15 +341,48 @@ func _test_a_leaver_disturbs_nobody(browser: GSClientLink, desktop: GSClientLink
 	_done()
 
 
+# 9. A link that loses every unreliable packet it sends
+
+## What ENet's throttle does to a sender on a bad link.
+class LossyLink extends GSClientLink:
+	func send_kind(
+		kind: StringName,
+		payload: Dictionary = {},
+		lane: GSEnvelope.Lane = GSEnvelope.Lane.CONTROL
+	) -> bool:
+		return false if lane == GSEnvelope.Lane.UNRELIABLE else super.send_kind(kind, payload, lane)
+
+
+func _test_lost_unreliables_do_not_time_out() -> void:
+	_section("a player whose unreliable packets are all lost is still heard")
+
+	var link := _new_link("Lossy", func(l: GSClientLink) -> void:
+		l.heartbeat_interval_sec = 0.5
+		l.heartbeat_reliable_after_sec = 1.0, LossyLink.new())
+	var refused := await _join(link)
+	if not _check(refused == "", "it joins", refused):
+		_done()
+		return
+	_check(link.transport_used == "enet", "over ENet (%s)" % link.transport_used)
+
+	await get_tree().create_timer(4.0).timeout
+	var idle := INF
+	for session in _server.playing_sessions():
+		if session.display_name == "Lossy":
+			idle = session.idle_seconds()
+	_check(idle < 2.5, "and four seconds later the server heard from it lately (%.1f s ago)" % idle)
+	await _drop_link(link)
+	_done()
+
+
 # Helpers
 
-func _new_link(label: String, configure: Callable) -> GSClientLink:
+func _new_link(label: String, configure: Callable, link: GSClientLink = GSClientLink.new()) -> GSClientLink:
 	var root := Node.new()
 	root.name = label
 	add_child(root)
 	get_tree().set_multiplayer(MultiplayerAPI.create_default_interface(), root.get_path())
 
-	var link := GSClientLink.new()
 	link.name = "Server"
 	link.player_name = label
 	root.add_child(link)

@@ -88,6 +88,8 @@ The envelope was the last coordinated protocol break: a client exported before i
 
 `GSClientLink` sends a heartbeat the moment it is playing and three more a quarter of a second apart (`EARLY_HEARTBEATS`, `EARLY_HEARTBEAT_SEC`), then every `heartbeat_interval_sec`. Every game's netcode clock takes its input lead from the round trip; when the first heartbeat left two seconds after joining, the first seconds of commands arrived after their tick. `rtt_ms()` is the best figure the link has: ENet's own `PEER_ROUND_TRIP_TIME` on UDP, the heartbeat's otherwise, 0 before either. `signon_revision` asserts the round trip is known within a second of joining.
 
+Heartbeats are unreliable, and ENet throws unreliable packets away at the sender on a link it judges bad. A client that has had no answer for `heartbeat_reliable_after_sec` (10; 0 never) sends them reliably until one comes, so it is not dropped as "Timed out" while it still plays. A dead link answers neither and times out as before. `mixed_transports` joins a client that loses every unreliable packet.
+
 ## The metered peer and net_stat
 
 **The link's peer is metered**: `GSClientLink` wraps its multiplayer peer in GameSpice Core's `GSMeteredPeer` (invisible to `SceneMultiplayer`), and `net_meter()` returns it. The `heartbeat.ack` carries `"sv": {fps, var_ms, tick}`, the server's own frame, as a new key in a Dictionary, so either end may be older. GameSpice Menu's `GSMenuNetStat` (the `net_stat` overlay) reads `GSMeteredPeer.of(multiplayer.multiplayer_peer)` and never names GameSpice Server.
