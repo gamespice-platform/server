@@ -11,7 +11,7 @@ const DEAD_UDP_PORT := 27739
 const WORLD := preload("res://examples/fixtures/mixed_world.gd")
 
 ## How many checks a clean run makes; asserted, so a section that aborts part-way shows.
-const CHECKS := 29
+const CHECKS := 31
 
 
 var _outcomes: Dictionary = {}
@@ -100,6 +100,8 @@ func _boot() -> bool:
 	_server.config = config
 	_server.config_file = ""
 	_server.auto_boot = false
+	# As a host that loads its first game before it listens: nothing may connect until then.
+	_server.set("defer_listen", true)
 	server_side.add_child(_server)
 
 	var booted := await _server.boot()
@@ -118,6 +120,18 @@ func _boot() -> bool:
 	_check(loaded.ok and WORLD.instances.has(1), "and loads the relay world", str(loaded.error))
 	if WORLD.instances.has(1):
 		_world_path = server_side.get_path_to(WORLD.instances[1] as Node)
+
+	_check(
+		str(_server.describe()["transport"]) == "",
+		"nothing listens while it loads (defer_listen)",
+		"listening on %s" % _server.describe()["transport"]
+	)
+	var opened: GSResult = _server.call("open_listener") if _server.has_method("open_listener") else null
+	_check(
+		opened != null and opened.ok and str(_server.describe()["transport"]) != "",
+		"and open_listener() opens it",
+		str(opened.error) if opened != null else "no open_listener()"
+	)
 
 	_done()
 	return true

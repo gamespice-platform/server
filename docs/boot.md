@@ -15,6 +15,7 @@ config resource -> JSON file -> env -> argv       (GSServerConfig layers)
   -> +command arguments executed (the full pass)
 ```
 
+- **A host that loads a game after `boot()` sets `GSServer.defer_listen`** and calls `open_listener()` when the load is done. A load blocks the main thread, and a client that joins a listening server which cannot poll is dropped on its connect timeout (up to 18 s seen loading a delivered game). Boot then stops short of the listener and of the "ready" line; autoexec, `+commands` and the query host run as usual (A2S answers on a socket of its own until `open_listener()` moves it to the transport's).
 - **`server.cfg` (`GSServerConfig.startup_config`) runs before the listener** because that is the only window in which a `FLAG_STARTUP_ONLY` cvar is settable. `autoexec.cfg` runs after and has them refused, so a startup-only cvar in the wrong file fails quietly.
 - **The command line runs twice**: `execute_command_line(true)` before the listener lets through only statements naming a registered cvar; the full pass afterwards runs everything else, because `+changelevel` or `+say` needs the server up. Before this split, every startup-only cvar was unsettable from argv.
 - `GSConfig`'s own layers (`--sv-tickrate=128`, `GS_SERVER_TICKRATE=128`) are a separate path, applied to the config object before any cvar exists.

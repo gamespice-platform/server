@@ -78,6 +78,11 @@ signal notice_sent(notice: GSNotice, recipients: int)
 ## Boot automatically on [method Node._ready]; off when a host configures subsystems first.
 @export var auto_boot: bool = true
 
+## boot() leaves the game listener closed and logs no "ready" until [method GSServer.open_listener].
+## For a host that loads its first game after boot: the load blocks the main thread, and a client
+## that joins a server which cannot poll gives up on its connect timeout.
+@export var defer_listen: bool = false
+
 @export_group("Subsystems")
 
 ## Where to find or create the console. Every subsystem ref defaults to creating a child;

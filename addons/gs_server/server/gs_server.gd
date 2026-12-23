@@ -41,20 +41,7 @@ func boot() -> GSResult:
 		}
 	)
 
-	_resolve_console()
-	_register_cvars()
-	_register_commands()
-	_watch_replicated_cvars()
-
-	# server.cfg runs before the listener so FLAG_STARTUP_ONLY cvars are still
-	# settable — that is the whole reason for the ordering.
-	console.exec_config(config.startup_config, null, false)
-
-	# The command line's CVAR half runs here too: `+sv_tickrate` is startup-only. The
-	# `+command` half waits for the listener, below.
-	console.execute_command_line(true)
-
-	_apply_cvars_to_config()
+	_run_startup_config()
 
 	# Awaited: loading bans may hit a remote store, and the listener must not open
 	# before the ban list is in force — a window where banned players can connect is
@@ -68,9 +55,10 @@ func boot() -> GSResult:
 	address_guard = GSAddressGuard.new(config.max_connections_per_ip)
 	address_guard.exempt_addresses = config.connection_limit_exempt_addresses
 
-	var listening := _start_listening()
-	if not listening.ok:
-		return _boot_failed(listening)
+	if not defer_listen:
+		var listening := _start_listening()
+		if not listening.ok:
+			return _boot_failed(listening)
 
 	console.set_server_running(true)
 	_started_at = int(Time.get_unix_time_from_system())
@@ -89,12 +77,62 @@ func boot() -> GSResult:
 	# Hibernate from the moment the server is up, so the first player's wake resets the map clocks.
 	_maybe_hibernate()
 
-	_log_ready()
+	if not defer_listen:
+		_log_ready()
 
 	if events != null:
 		events.fire("server_start", {"hostname": config.hostname})
 
 	return GSResult.success(self)
+
+
+## The console, its cvars and commands, then server.cfg and the command line's cvars.
+func _run_startup_config() -> void:
+	_resolve_console()
+	_register_cvars()
+	_register_commands()
+	_watch_replicated_cvars()
+
+	# server.cfg runs before the listener so FLAG_STARTUP_ONLY cvars are still
+	# settable — that is the whole reason for the ordering.
+	console.exec_config(config.startup_config, null, false)
+
+	# The command line's CVAR half runs here too: `+sv_tickrate` is startup-only. The
+	# `+command` half waits for the listener, below.
+	console.execute_command_line(true)
+
+	_apply_cvars_to_config()
+
+
+## Opens the game listener a [member defer_listen] boot left closed, then logs "ready". Idempotent.
+## Call it once everything that blocks the main thread at startup is done: a client that reaches a
+## server which cannot poll gives up on its own connect timeout.
+func open_listener() -> GSResult:
+	if state != State.RUNNING and state != State.HIBERNATING:
+		return GSResult.fail(GSError.CODE_STATE, "The server is not running; boot() it first.")
+	if _peer != null:
+		return GSResult.success(_peer)
+
+	# A query responder opened by boot() holds its own socket, on what is usually the game's UDP
+	# port: it lets go for the transport's bind and reopens on the transport's shared socket.
+	var standalone: Array[Object] = []
+	for responder: Variant in [query, a2s]:
+		if responder != null and bool(responder.call("is_listening")):
+			responder.call("close")
+			standalone.append(responder)
+
+	var listening := _start_listening()
+	if not listening.ok:
+		GSLog.fatal(CHANNEL, listening.error.message, {"detail": listening.error.detail})
+		return listening
+
+	for responder: Object in standalone:
+		var reopened: GSResult = responder.call("open")
+		if not reopened.ok:
+			GSLog.warn(CHANNEL, "could not reopen a query listener", {"detail": reopened.error.message})
+
+	_log_ready()
+	return listening
 
 
 func _load_boot_config() -> GSResult:
