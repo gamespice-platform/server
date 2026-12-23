@@ -133,6 +133,8 @@ func _register_cvars() -> void:
 	)
 
 	console.cvar("sv_lan", "0", "LAN mode: skip listing and heartbeat.", GSConVar.FLAG_ARCHIVE)
+	# Only the switch: the deployment that hosts this server does the registering.
+	console.cvar("sv_register_tmc", "0", "List this server in TMC's server browser (needs a host that registers).", GSConVar.FLAG_ARCHIVE)
 	Cvars.register_query(self)
 
 	# Applying the cvar to the live config keeps the two views from drifting: a
