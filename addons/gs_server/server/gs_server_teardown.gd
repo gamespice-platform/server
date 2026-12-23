@@ -111,8 +111,13 @@ func _close_peer(peer_id: int) -> void:
 	if peer == null:
 		return
 	peer.poll()
-	if is_inside_tree():
-		await get_tree().create_timer(CLOSE_GRACE_SEC, true, false, true).timeout
+	# By the clock, and two frames at least: a SceneTreeTimer is charged the whole of the frame it was
+	# made in, so after a hitch it fired at once and the close overtook the reason.
+	var until := Time.get_ticks_msec() + int(CLOSE_GRACE_SEC * 1000.0)
+	var frames := 0
+	while is_inside_tree() and (frames < 2 or Time.get_ticks_msec() < until):
+		await get_tree().process_frame
+		frames += 1
 	peer = multiplayer.multiplayer_peer if multiplayer != null else null
 	if peer == null or peer.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED:
 		return
