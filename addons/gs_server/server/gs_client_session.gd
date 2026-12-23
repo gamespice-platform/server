@@ -114,6 +114,12 @@ var content_progress: float = -1.0
 ## Content set this client has confirmed it has.
 var content_key: String = ""
 
+## The content the client was last told to fetch, empty before the first sync.
+var content_requested: String = ""
+
+## Syncs replaced by a later one before the client answered; a late ready for one is ignored.
+var content_superseded: PackedStringArray = PackedStringArray()
+
 ## Whether they may speak in chat.
 var muted: bool = false
 
@@ -176,6 +182,24 @@ func transition_to(new_state: State) -> bool:
 		spawned_at = int(Time.get_unix_time_from_system())
 
 	return true
+
+
+## Records that the client is being told to fetch [param key], and restarts the download clock.
+func request_content(key: String) -> void:
+	if content_requested != "" and content_requested != key and not content_superseded.has(content_requested):
+		content_superseded.append(content_requested)
+	var at := content_superseded.find(key)
+	if at >= 0:
+		content_superseded.remove_at(at)
+	content_requested = key
+	content_key = ""
+	content_progress = 0.0
+	restart_state_clock()
+
+
+## Counts the state's time limit from now; a repeated [method transition_to] does not.
+func restart_state_clock() -> void:
+	_state_entered_ms = Time.get_ticks_msec()
 
 
 static func _can_transition(from: State, to: State) -> bool:

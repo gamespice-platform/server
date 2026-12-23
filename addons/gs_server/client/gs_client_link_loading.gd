@@ -119,7 +119,7 @@ func _on_load_game(_peer_id: int, info: Dictionary) -> void:
 	if scene_path == "":
 		# A lobby has no scene but must complete the join like any game, or the client sits in
 		# LOADING sending no heartbeats until it is timed out.
-		send_kind(GSEnvelope.LOADED)
+		send_kind(GSEnvelope.LOADED, {"game": server_game_id})
 		_enter_playing()
 		return
 
@@ -165,7 +165,7 @@ func _on_load_game(_peer_id: int, info: Dictionary) -> void:
 		}
 	)
 
-	send_kind(GSEnvelope.LOADED)
+	send_kind(GSEnvelope.LOADED, {"game": server_game_id})
 	_enter_playing()
 
 

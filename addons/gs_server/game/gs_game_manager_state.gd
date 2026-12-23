@@ -177,6 +177,11 @@ func pending() -> GSGameDescriptor:
 	return _pending
 
 
+## The game clients are being sent to download, or null when no change is syncing.
+func syncing_descriptor() -> GSGameDescriptor:
+	return _pending if phase == Phase.SYNCING else null
+
+
 func current_content_id() -> String:
 	return _current.game_id if _current != null else ""
 

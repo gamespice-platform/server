@@ -34,7 +34,8 @@ func _exit_tree() -> void:
 ## Switches to a game, syncing clients first.
 ## A failed change leaves the previous game running, never no game.
 func change_game(game_id: String, by: String = "console") -> GSResult:
-	if phase != Phase.IDLE:
+	# The phase stays IDLE while the server fetches its own copy, so the pending game counts too.
+	if phase != Phase.IDLE or _pending != null:
 		return GSResult.fail(
 			GSError.CODE_STATE,
 			"A game change is already in progress.",

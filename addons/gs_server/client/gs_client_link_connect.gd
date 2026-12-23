@@ -7,37 +7,62 @@ extends "res://addons/gs_server/client/gs_client_link_loading.gd"
 ## Connects to a server and runs the whole join flow.
 ## Returns when the client is playing, or with a failure naming the stage that went wrong.
 func connect_to_server(address: String, password: String = "") -> GSResult:
-	if _connected:
+	if _connected or _connecting:
 		disconnect_from_server()
+
+	_connect_gen += 1
+	var gen := _connect_gen
+	_connecting = true
+	_trying_first = false
 
 	_password = password
 	_last_address = address
 	_reason_reported = false
 	_set_phase(Phase.CONNECTING, "Connecting…")
 
+	var res: GSResult = await _run_attempts(address, gen)
+	if gen == _connect_gen:
+		_connecting = false
+
+	if _rejoined_from == gen:
+		while is_inside_tree() and _secure_rejoin:
+			await get_tree().process_frame
+		if _connected:
+			return GSResult.success(true)
+		return GSResult.failure(
+			last_error if last_error != null
+			else GSError.make(GSError.CODE_NETWORK, "Could not connect.")
+		)
+	return res
+
+
+## Tries each transport in turn. Returns early, touching nothing, once attempt [param gen] was replaced.
+func _run_attempts(address: String, gen: int) -> GSResult:
 	if transport != null:
-		return await _connect_with(transport, address, transport.connect_timeout_sec)
+		return await _connect_with(transport, address, transport.connect_timeout_sec, gen)
 
 	var udp := _udp_target(address)
 	if udp != "":
-		var enet := GSTransportENet.new()
+		var enet := GSTransportENet.new()  # perf-lint: allow alloc once a connect
 		_trying_first = transport_preference != "udp"
 		last_error = null
 		var over_udp: GSResult = await _connect_with(
-			enet, udp, udp_connect_timeout_sec if _trying_first else enet.connect_timeout_sec
+			enet, udp, udp_connect_timeout_sec if _trying_first else enet.connect_timeout_sec, gen
 		)
+		if gen != _connect_gen:
+			return over_udp
 		_trying_first = false
 		if over_udp.ok or transport_preference == "udp":
 			return over_udp
 		GSLog.info(
 			CHANNEL,
 			"UDP did not answer; falling back to WebSocket",
-			{"udp": udp, "waited_sec": udp_connect_timeout_sec}
+			{"udp": udp, "waited_sec": udp_connect_timeout_sec}  # perf-lint: allow alloc once a connect
 		)
 		last_error = null
 		_set_phase(Phase.CONNECTING, "Connecting…")
 
-	var ws := GSTransportAuto.new()
+	var ws := GSTransportAuto.new()  # perf-lint: allow alloc once a connect
 	# A client must speak whatever the server listens on; WebSocket is the only
 	# choice that works from a browser and also works natively.
 	ws.require_web_clients = true
@@ -46,18 +71,20 @@ func connect_to_server(address: String, password: String = "") -> GSResult:
 		_trying_first = true
 		last_error = null
 		var secure: GSResult = await _connect_with(
-			ws, "wss://" + address.strip_edges(), minf(ws.connect_timeout_sec, tls_connect_timeout_sec)
+			ws, "wss://" + address.strip_edges(), minf(ws.connect_timeout_sec, tls_connect_timeout_sec), gen  # perf-lint: allow string_build once a connect
 		)
+		if gen != _connect_gen:
+			return secure
 		_trying_first = false
 		if secure.ok:
 			return secure
-		GSLog.info(CHANNEL, "TLS did not answer; trying plain WebSocket", {"address": address})
+		GSLog.info(CHANNEL, "TLS did not answer; trying plain WebSocket", {"address": address})  # perf-lint: allow alloc once a connect
 		last_error = null
 		_set_phase(Phase.CONNECTING, "Connecting…")
-		ws = GSTransportAuto.new()
+		ws = GSTransportAuto.new()  # perf-lint: allow alloc once a connect
 		ws.require_web_clients = true
 
-	return await _connect_with(ws, address, ws.connect_timeout_sec)
+	return await _connect_with(ws, address, ws.connect_timeout_sec, gen)
 
 
 ## Whether a WebSocket join to [param address] tries [code]wss://[/code] before [code]ws://[/code].
@@ -110,7 +137,7 @@ func _udp_target(address: String) -> String:
 	return GSTransport.format_address(parts, false)
 
 
-func _connect_with(t: GSTransport, address: String, timeout_sec: float) -> GSResult:
+func _connect_with(t: GSTransport, address: String, timeout_sec: float, gen: int) -> GSResult:
 	var created := t.create_client(address)
 	if not created.ok:
 		if _trying_first:
@@ -138,6 +165,8 @@ func _connect_with(t: GSTransport, address: String, timeout_sec: float) -> GSRes
 	var deadline := Time.get_ticks_msec() + int(timeout_sec * 1000.0)
 
 	while Time.get_ticks_msec() < deadline:
+		if gen != _connect_gen:
+			return _replaced_result()
 		if _connected:
 			GSLog.info(CHANNEL, "connected", {"transport": used})
 			return GSResult.success(true)
@@ -150,6 +179,9 @@ func _connect_with(t: GSTransport, address: String, timeout_sec: float) -> GSRes
 				else GSError.make(GSError.CODE_NETWORK, "Could not connect.")
 			)
 		await get_tree().process_frame
+
+	if gen != _connect_gen:
+		return _replaced_result()
 
 	if _trying_first:
 		multiplayer.multiplayer_peer.close()
@@ -164,8 +196,18 @@ func _connect_with(t: GSTransport, address: String, timeout_sec: float) -> GSRes
 	))
 
 
+## What an attempt returns once a disconnect or another connect replaced it. The peer is no longer its own to close.
+func _replaced_result() -> GSResult:
+	if phase == Phase.FAILED and last_error != null:
+		return GSResult.failure(last_error)
+	return GSResult.fail(GSError.CODE_CANCELLED, "The connection attempt was cancelled.")
+
+
 func disconnect_from_server(reason: String = "") -> void:
 	_load_gen += 1
+	_connect_gen += 1
+	_connecting = false
+	_trying_first = false
 	if multiplayer.multiplayer_peer != null:
 		multiplayer.multiplayer_peer.close()
 		multiplayer.multiplayer_peer = null

@@ -6,9 +6,10 @@ extends "res://addons/gs_server/server/gs_server_signon.gd"
 func _on_peer_connected(peer_id: int) -> void:
 	var address := _address_of(peer_id)
 
-	# Rate-limited before a session object exists, so a connect flood costs the
-	# server a dictionary lookup rather than allocations and an auth timeout each.
-	if not _connect_limiter.allow(GSBanManager.normalise_address(address)):
+	# Before a session object exists, so a connect flood costs only a dictionary lookup.
+	# Loopback is exempt: every web player behind a proxy shares it, and one bucket of ten.
+	var from := GSBanManager.normalise_address(address)
+	if not GSAddressGuard.ALWAYS_EXEMPT.has(from) and not _connect_limiter.allow(from):
 		GSLog.warn(
 			CHANNEL, "connection refused: too many attempts", {"from": address}
 		)

@@ -350,6 +350,12 @@ func _build_transport() -> GSTransport:
 		# protocol really is on the same UDP port.
 		dual.share_udp_port = enet_share_udp_port and enet_shares_query_port()
 		dual.websocket = configured_websocket()
+		if ws_trust_proxy_address:
+			# By name: a GameSpice Core below API level 71 has no such property.
+			if "trust_proxy_address" in dual:
+				dual.set("trust_proxy_address", true)
+			else:
+				GSLog.warn("server", "ws_trust_proxy_address needs a newer GameSpice Core; proxied players stay 127.0.0.1")
 		return dual
 
 	if transport_mode != "websocket":

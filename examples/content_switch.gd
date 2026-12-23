@@ -24,7 +24,10 @@ func _run() -> void:
 				await _test_switch_back()
 				await _test_switch_to_delivered_again()
 				_check_bases_are_not_duplicated()
+				await _test_failed_change()
+				_test_overtaken_reports()
 				await _test_disconnect_mid_load()
+				await _test_cancelled_connect()
 	_test_retire_timer_ids()
 
 	_teardown()
@@ -399,6 +402,103 @@ func _test_switch_to_delivered_again() -> void:
 			and _server.sessions()[0].state == GSClientSession.State.SPAWNED,
 		"and playing"
 	)
+	_done()
+
+
+## A game whose scene is missing: the running game must survive, and the players sent to
+## download for it must come back.
+func _test_failed_change() -> void:
+	_section("a change that cannot start keeps the running game")
+
+	var broken := GSGameDescriptor.new()
+	broken.game_id = "broken"
+	broken.display_name = "Broken"
+	broken.content_id = PACK_ID
+	broken.version = PACK_VERSION
+	broken.manifest_url = _manifest_url
+	broken.scene = "not_in_the_pack.tscn"
+	broken.client_scene = "not_in_the_pack.tscn"
+	_server.games.add_game(broken)
+
+	var before: Node = _server.games._scene_instance
+	var seen_downloading := [false]
+	var watcher := func(s: GSClientSession) -> void:
+		if s.state == GSClientSession.State.DOWNLOADING:
+			seen_downloading[0] = true
+	_server.client_state_changed.connect(watcher)
+
+	var res: GSResult = await _server.games.change_game("broken", "test")
+	_server.client_state_changed.disconnect(watcher)
+
+	_check(not res.ok, "the change is refused")
+	_check(seen_downloading[0], "after the client was sent to download")
+	_check(
+		is_instance_valid(before) and _server.games._scene_instance == before,
+		"the running scene was never freed"
+	)
+	_check(_server.games.current().game_id == "fc", "the old game is still current")
+	_check(
+		await _until(
+			func() -> bool: return (_client_playing()
+				and _server.sessions()[0].state == GSClientSession.State.SPAWNED), 10.0
+		),
+		"and the client is playing it again"
+	)
+
+	_server.games._pending = broken
+	var second: GSResult = await _server.games.change_game("lobby", "test")
+	_server.games._pending = null
+	_check(
+		not second.ok and second.error.code == GSError.CODE_STATE,
+		"a second change is refused while the server fetches the first"
+	)
+	_done()
+
+
+## Reports from a sync or a load that a later one replaced.
+func _test_overtaken_reports() -> void:
+	_section("overtaken reports are ignored")
+
+	var session := GSClientSession.new(990, 990)
+	_server._sessions[990] = session
+	session.state = GSClientSession.State.DOWNLOADING
+	session.request_content("a@1")
+	session._state_entered_ms -= 60000
+	session.request_content("b@1")
+	_check(session.time_in_state() < 30.0, "a second sync restarts the download clock")
+
+	_server._on_content_ready(990, {"content_key": "a@1"})
+	_check(
+		session.state == GSClientSession.State.DOWNLOADING and session.content_key == "",
+		"a late ready for the replaced sync neither advances nor rejects (%s)" % session.state_name()
+	)
+
+	session.state = GSClientSession.State.LOADING
+	_server._on_loaded(990, {"game": "lobby"})
+	_check(
+		session.state == GSClientSession.State.LOADING,
+		"a loaded for another game does not spawn the client (%s)" % session.state_name()
+	)
+	_server._sessions.erase(990)
+	_done()
+
+
+## Backing out while the transport is still connecting, on an address nothing answers.
+func _test_cancelled_connect() -> void:
+	_section("a disconnect cancels a connect in progress")
+
+	var got: Array[GSResult] = []
+	var attempt := func() -> void:
+		var res: GSResult = await _link.connect_to_server("ws://127.0.0.1:1")
+		got.append(res)
+	attempt.call()
+	_link.disconnect_from_server()
+	_check(await _until(func() -> bool: return not got.is_empty(), 2.0), "the attempt returns at once")
+	_check(
+		not got.is_empty() and not got[0].ok and got[0].error.code == GSError.CODE_CANCELLED,
+		"as cancelled"
+	)
+	_check(_link.phase == GSClientLink.Phase.IDLE, "and the link stays idle")
 	_done()
 
 

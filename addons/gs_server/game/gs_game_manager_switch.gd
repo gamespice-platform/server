@@ -99,17 +99,18 @@ func _sync_clients(descriptor: GSGameDescriptor) -> GSResult:
 		descriptor.dependencies
 	)
 
-	var expected := 0
+	# By userid: one who joins during the sync is held to the download timeout, not waited for.
+	var asked: Dictionary[int, bool] = {}  # perf-lint: allow alloc once a change
 
 	for session in server.sessions():
 		if _send_content_sync(session, info):
-			expected += 1
+			asked[session.userid] = true
 
-	if expected == 0:
+	if asked.is_empty():
 		return GSResult.success(0)
 
 	GSLog.info(
-		CHANNEL, "waiting for clients to sync", {"clients": expected}
+		CHANNEL, "waiting for clients to sync", {"clients": asked.size()}
 	)
 
 	while true:
@@ -124,7 +125,7 @@ func _sync_clients(descriptor: GSGameDescriptor) -> GSResult:
 		var waiting := 0
 
 		for session in server.sessions():
-			if not session.is_active():
+			if not session.is_active() or not asked.has(session.userid):
 				continue
 			if session.content_key == descriptor.content_key():
 				ready_count += 1
@@ -139,7 +140,7 @@ func _sync_clients(descriptor: GSGameDescriptor) -> GSResult:
 			return GSResult.success(ready_count)
 
 		if int(Time.get_unix_time_from_system()) >= _sync_deadline:
-			_on_sync_timeout(ready_count, waiting)
+			_on_sync_timeout(ready_count, waiting, asked)
 			# Proceeding, not failing: the ones who got the content keep their change.
 			return GSResult.success(ready_count)
 
@@ -157,11 +158,6 @@ func _send_content_sync(session: GSClientSession, info: Dictionary) -> bool:
 		or session.state == GSClientSession.State.PROFILE:
 		return false
 
-	session.content_progress = 0.0
-	# Cleared, not left: the wait loop compares content_key, and a client that played this game
-	# earlier still holds the new key, so it would be counted ready before the RPC even arrived.
-	session.content_key = ""
-
 	if not session.transition_to(GSClientSession.State.DOWNLOADING):
 		GSLog.warn(
 			CHANNEL,
@@ -170,13 +166,17 @@ func _send_content_sync(session: GSClientSession, info: Dictionary) -> bool:
 		)
 		return false
 
+	# Clears content_key: the wait loop compares it, and a client that played this game earlier
+	# still holds the new key, so it would be counted ready before the RPC even arrived.
+	session.request_content(str(info.get("content_key", "")))  # perf-lint: allow string_build once a change
+
 	# Announced like every other state change; modules and admin panels hear it from the signal.
 	server.client_state_changed.emit(session)
 	server.send_kind(session.peer_id, GSEnvelope.CONTENT_SYNC, info)
 	return true
 
 
-func _on_sync_timeout(ready_count: int, waiting: int) -> void:
+func _on_sync_timeout(ready_count: int, waiting: int, asked: Dictionary[int, bool]) -> void:
 	GSLog.warn(
 		CHANNEL,
 		"content sync timed out",
@@ -187,7 +187,7 @@ func _on_sync_timeout(ready_count: int, waiting: int) -> void:
 		return
 
 	for session in server.sessions():
-		if session.state == GSClientSession.State.DOWNLOADING:
+		if asked.has(session.userid) and session.state == GSClientSession.State.DOWNLOADING:
 			server.kick(session, "Could not download the new game content in time")
 
 
@@ -196,36 +196,21 @@ func _swap_to(descriptor: GSGameDescriptor) -> GSResult:
 	phase = Phase.SWAPPING
 
 	var previous := _current
+	var scene_path := descriptor.resolve_scene_path()
+
+	# Everything that can be checked is, before the running game is freed.
+	var refused := _check_swap(descriptor, scene_path)
+	if refused != null:
+		if previous != null and descriptor.needs_delivered_content():
+			# The clients were sent to download; this is what brings them back.
+			_restart_loading(previous)
+		return GSResult.failure(refused)
 
 	_unload_current()
 
-	var scene_path := descriptor.resolve_scene_path()
-
-	if scene_path == "":
-		return GSResult.fail(
-			GSError.CODE_INVALID,
-			"'%s' has no scene to load." % descriptor.game_id
-		)
-
-	if not ResourceLoader.exists(scene_path):
-		# Restore the previous game so a wrong scene name inside synced content leaves a game.
-		GSLog.error(
-			CHANNEL,
-			"the game scene is missing",
-			{"game": descriptor.game_id, "path": scene_path}
-		)
-
-		if previous != null:
-			GSLog.info(CHANNEL, "restoring the previous game")
-			_current = previous
-			_instantiate(previous.resolve_scene_path())
-
-		return GSResult.fail(
-			GSError.CODE_IO, "The game scene is missing.", scene_path
-		)
-
 	var instantiated := _instantiate(scene_path)
 	if not instantiated.ok:
+		_restore(previous)
 		return instantiated
 
 	_current = descriptor
@@ -262,6 +247,49 @@ func _swap_to(descriptor: GSGameDescriptor) -> GSResult:
 	return GSResult.success(descriptor)
 
 
+## Why [param scene_path] cannot be swapped to, or null.
+func _check_swap(descriptor: GSGameDescriptor, scene_path: String) -> GSError:
+	if scene_path == "":
+		return GSError.make(
+			GSError.CODE_INVALID, "'%s' has no scene to load." % descriptor.game_id  # perf-lint: allow string_build once a change
+		)
+
+	if not ResourceLoader.exists(scene_path):
+		GSLog.error(
+			CHANNEL,
+			"the game scene is missing",
+			{"game": descriptor.game_id, "path": scene_path}  # perf-lint: allow alloc once a change
+		)
+		return GSError.make(GSError.CODE_IO, "The game scene is missing.", scene_path)
+
+	if _game_root == null:
+		_game_root = game_root_ref.resolve_or_null(self, CHANNEL)
+	if _game_root == null:
+		return GSError.make(
+			GSError.CODE_STATE, "There is no game root node to add the scene to."
+		)
+	return null
+
+
+## Runs [param previous] again after the game replacing it failed to start.
+## Announced like any load: the host and every client dropped the old scene.
+func _restore(previous: GSGameDescriptor) -> void:
+	_current = previous
+	if previous == null:
+		return
+
+	GSLog.info(CHANNEL, "restoring the previous game", {"game": previous.game_id})  # perf-lint: allow alloc once a change
+	var restored := _instantiate(previous.resolve_scene_path())
+	if not restored.ok:
+		GSLog.error(CHANNEL, "the previous game could not be restored", {  # perf-lint: allow alloc once a change
+			"game": previous.game_id, "why": restored.error.message,
+		})
+		return
+
+	_restart_loading(previous)
+	game_loaded.emit(previous.content_key())
+
+
 ## Puts everyone who has the content back through loading so the client rebuilds its scene.
 ##
 ## Only sessions that got as far as loading once: one still connecting is sent the game by the join flow.
@@ -277,6 +305,11 @@ func _restart_loading(descriptor: GSGameDescriptor) -> void:
 			or not descriptor.needs_delivered_content():
 			session.transition_to(GSClientSession.State.LOADING)
 			server._send_load_game(session)
+		elif session.state == GSClientSession.State.DOWNLOADING \
+			and session.content_requested == descriptor.content_key():
+			continue
+		else:
+			server._advance_to_content(session)
 
 
 ## Applies a descriptor's [member GSGameDescriptor.cvars].

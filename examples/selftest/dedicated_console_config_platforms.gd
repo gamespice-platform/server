@@ -319,6 +319,19 @@ func _test_bans() -> void:
 	_check("address ban works", by_address.ok)
 	_check("banned address refused", not bans.check_address("203.0.113.5:51234").ok)
 
+	await _check_guest_bans(bans)
+
+	var lifted := await bans.unban("backbone:evil")
+	_check("unban by uid", lifted.ok)
+	_check("unbanned account allowed", bans.check_uid("backbone:evil").ok)
+	var missing := await bans.unban("backbone:nobody")
+	_check("unban unknown reported", not missing.ok)
+
+	_check("banlist runs", _run("banlist").length() > 0)
+	_done()
+
+## A guest at a banned account's address is refused too, until that ban lifts.
+func _check_guest_bans(bans: GSBanManager) -> void:
 	var acct := GSClientSession.new(71, 71)
 	acct.address = "198.51.100.7:4000"
 	acct.identity = GSAuthIdentityStub.make("backbone:badguy", false)
@@ -338,14 +351,20 @@ func _test_bans() -> void:
 	await bans.unban("backbone:badguy")
 	_check("unbanning the account lifts the guest ban", bans.check_session(gst).ok)
 
-	var lifted := await bans.unban("backbone:evil")
-	_check("unban by uid", lifted.ok)
-	_check("unbanned account allowed", bans.check_uid("backbone:evil").ok)
-	var missing := await bans.unban("backbone:nobody")
-	_check("unban unknown reported", not missing.ok)
+	await bans.ban_uid("backbone:badguy", "cheating", 0, "test")
+	_check("a ban given offline leaves guests alone", bans.check_session(gst).ok)
+	await server._ban_guests_behind(acct)
+	_check("until the banned account tries to join", not bans.check_session(gst).ok)
+	var long_ban: Dictionary = bans._bans[GSBanManager.guest_ip_key("198.51.100.7")]
+	await bans.ban_guests_at("198.51.100.7:1", "backbone:x", "short", 60, "test", "x")
+	_check(
+		"a shorter guest ban does not replace a longer one",
+		bans._bans[GSBanManager.guest_ip_key("198.51.100.7")] == long_ban
+	)
+	await bans.unban("198.51.100.7")
+	_check("a guest ban lifts by bare address", bans.check_session(gst).ok)
+	await bans.unban("backbone:badguy")
 
-	_check("banlist runs", _run("banlist").length() > 0)
-	_done()
 
 ## The flags column of a `status` line, or "" when it is empty. Splits on whitespace, so it
 ## needs one-word display names.

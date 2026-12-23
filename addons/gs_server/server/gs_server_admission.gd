@@ -28,7 +28,8 @@ func attach_query_host(host: Object) -> GSResult:
 
 	query_host = host
 
-	if state == State.RUNNING:
+	# An empty server hibernates from boot, and must still answer queries.
+	if state == State.RUNNING or state == State.HIBERNATING:
 		return host.call("open") as GSResult
 
 	return GSResult.success(host)
@@ -95,6 +96,27 @@ func check_identity_admission(session: GSClientSession) -> GSResult:
 			return external
 
 	return GSResult.success(null)
+
+
+## Refuses guests from the address a banned account just tried from: it may have been banned
+## while offline, or have moved since, and would otherwise walk back in as a guest.
+func _ban_guests_behind(session: GSClientSession) -> void:
+	if bans == null or not session.is_account() or bans.guests_refused_at(session.address):
+		return
+
+	var refused := bans.check_uid(session.uid())
+	if refused.ok:
+		return
+
+	var ban: Dictionary = refused.error.context  # perf-lint: allow untyped_array an error context is untyped
+	var expires := int(ban.get("expires_at", 0))
+	var duration := 0
+	if expires > 0:
+		duration = maxi(1, expires - int(Time.get_unix_time_from_system()))
+	await bans.ban_guests_at(
+		session.address, session.uid(), str(ban.get("reason", "")), duration,  # perf-lint: allow string_build once a refused join
+		str(ban.get("by", "")), session.display_name  # perf-lint: allow string_build once a refused join
+	)
 
 
 ## Follows the external ban source's [code]punished[/code] and [code]revoked[/code] signals so its

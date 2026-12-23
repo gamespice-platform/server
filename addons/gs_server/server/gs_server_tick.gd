@@ -55,6 +55,9 @@ func _sweep_timeouts() -> void:
 			GSClientSession.State.DOWNLOADING:
 				limit = config.download_timeout_sec
 			GSClientSession.State.LOADING:
+				# Done first and waiting on slower downloads: the sync's own timeout governs.
+				if _awaits_swap(session):
+					continue
 				limit = config.load_timeout_sec
 			GSClientSession.State.SPAWNED:
 				# Spawned clients are judged on silence, not on time in state, except one that announced it

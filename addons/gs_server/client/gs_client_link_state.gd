@@ -107,6 +107,12 @@ var _last_address: String = ""
 ## Set while rejoining over WebSocket because the server asked for a secret.
 var _secure_rejoin: bool = false
 
+## Counts connects and disconnects, so an attempt still being awaited knows it was replaced.
+var _connect_gen: int = 0
+var _connecting: bool = false
+## The attempt a secure rejoin replaced; its caller is given the rejoin's result.
+var _rejoined_from: int = -1
+
 @export_group("Behaviour")
 
 ## Where the game scene is added. Defaults to a child of this node.

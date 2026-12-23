@@ -7,15 +7,18 @@
 1. fire a cancellable `game_changing` event;
 2. `_acquire_content`: the server fetches and mounts the new content itself, **before** clients are told, so a server that cannot get it abandons the change while nobody has been disturbed (and a game whose dependency cannot be fetched is not loaded at all);
 3. tell every client to fetch the new content (`content.sync`, with `content_extra` for the game's `dependencies`; `server_dependencies` are never sent);
-4. wait for all of them, or `sync_timeout_sec`;
-5. free the old scene, instantiate the new one;
+4. wait for everyone who was asked, or `sync_timeout_sec`;
+5. check the new scene exists and there is somewhere to put it, then free the old scene and instantiate the new one;
 6. put everyone back through `LOADING`.
 
 - **During a sync the current game is deliberately still the OLD one.** `report_content_ready` accepts `pending_content_key()` as well as `current_content_key()`, and a client that finishes downloading is not sent a load until the swap (`load_info()` describes the running game).
 - **`session.content_key` is cleared when a sync begins**, or a client returning to a game it already played looks ready before it has been told.
 - **`client_state_changed` is emitted when a change moves a session**, as on the join path.
 - Clients still downloading at `sync_timeout_sec` are **kicked** by default: the players who got the content should not be denied the change.
-- A failed change **restores the previous game**: a server with no game is worse than one on the old map.
+- **A joiner during a sync is sent the next game's content**, not the one about to go. The change does not wait for them: they have the ordinary download time limit.
+- **A client that finished downloading waits in `LOADING` for the swap** with no time limit of its own; the load is timed from when it is sent.
+- **A second change is refused from the moment the first starts fetching**, though `phase` is still `IDLE` then.
+- **A change whose scene is missing never frees the running game**; players already sent to download are loaded back into it. If the new scene fails later than that, the previous game is **restored** and announced like any load.
 - The old scene is `free()`d, not `queue_free()`d: the next scene is added in the same call, and two games in the tree means duplicate nodes, groups and physics for a frame.
 - Releasing old content calls gs-cloud's `release()`. A resource pack cannot be unmounted; version-namespaced mount paths are what make that sufficient (see gs-cloud's [mounting.md](../../gs-cloud/docs/mounting.md#a-mounted-resource-pack-can-never-be-unmounted)).
 - `GSGameDescriptor.cvars` are applied when the game loads, in two passes ([console.md](console.md#modules)).

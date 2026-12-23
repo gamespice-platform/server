@@ -98,7 +98,9 @@ func _on_challenge(_peer_id: int, challenge: Dictionary) -> void:
 	var strategy := str(challenge.get("auth", "none")).to_lower()
 	if not _may_send_credential_here(strategy):
 		return
-	if not await _creds.attach_credential(payload, strategy):
+	var gen := _load_gen
+	var attached: bool = await _creds.attach_credential(payload, strategy)
+	if gen != _load_gen or not attached:
 		return
 
 	send_kind(GSEnvelope.CREDENTIALS, payload)
@@ -142,6 +144,7 @@ static func platform_kind() -> String:
 
 func _rejoin_over_websocket() -> void:
 	_secure_rejoin = true
+	_rejoined_from = _connect_gen
 	disconnect_from_server()
 	await connect_to_server(_last_address, _password)
 	_secure_rejoin = false
@@ -160,7 +163,7 @@ func _watch_cloud_progress(cloud: Object) -> void:
 
 ## Fetches the packs the game needs beside its own (maps, shared assets), by id and version,
 ## before `content.ready`. False when one failed; the link has already failed.
-func _ensure_extra_content(cloud: Object, info: Dictionary) -> bool:
+func _ensure_extra_content(cloud: Object, info: Dictionary, gen: int) -> bool:
 	content_extra = PackedStringArray()
 	for extra in info.get("content_extra", []):
 		content_extra.append(str(extra))
@@ -179,6 +182,8 @@ func _ensure_extra_content(cloud: Object, info: Dictionary) -> bool:
 			return false
 
 		var got: Variant = await cloud.call("ensure", dep_id, dep_version)
+		if gen != _load_gen:
+			return false
 
 		if not (got is GSResult) or not (got as GSResult).ok:
 			var why := (got as GSResult).error if got is GSResult else GSError.make(
@@ -195,6 +200,9 @@ func _ensure_extra_content(cloud: Object, info: Dictionary) -> bool:
 
 ## The server telling us to fetch content before we can play.
 func _on_content_sync(_peer_id: int, info: Dictionary) -> void:
+	# Overtakes any sync or load still running; the server ignores what those would report.
+	_load_gen += 1
+	var gen := _load_gen
 	var manifest_url := str(info.get("manifest_url", ""))
 	var content_key := str(info.get("content_key", ""))
 
@@ -244,6 +252,8 @@ func _on_content_sync(_peer_id: int, info: Dictionary) -> void:
 	var res: Variant = await cloud.call(
 		"ensure", want_id, want_version, groups, manifest_url
 	)
+	if gen != _load_gen:
+		return
 
 	if not (res is GSResult) or not (res as GSResult).ok:
 		var err := (res as GSResult).error if res is GSResult else GSError.make(
@@ -252,7 +262,7 @@ func _on_content_sync(_peer_id: int, info: Dictionary) -> void:
 		_fail(err)
 		return
 
-	if not await _ensure_extra_content(cloud, info):
+	if not await _ensure_extra_content(cloud, info, gen):
 		return
 
 	send_kind(GSEnvelope.CONTENT_READY, {"content_key": content_key})

@@ -55,6 +55,10 @@ extends GSConfig
 ## A2S/DQP must be moved ([member a2s_port], [member query_port]) or fail to bind.
 @export var enet_share_udp_port: bool = true
 
+## Know a browser player who arrives through a reverse proxy on this machine by the proxy's X-Real-IP header, so bans and
+## per-address limits see the player and not 127.0.0.1. Only with transport_mode dual, and a proxy that overwrites the header.
+@export var ws_trust_proxy_address: bool = false
+
 ## 0 is unlimited; ENet caps the real count at 4095 (12-bit peer ids).
 @export_range(0, 4095, 1) var max_players: int = 32
 

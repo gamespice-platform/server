@@ -116,6 +116,11 @@ func check_session(session: GSClientSession) -> GSResult:
 	return GSResult.success(null)
 
 
+## Whether guests from [param address] are already refused by a banned account's guest ban.
+func guests_refused_at(address: String) -> bool:
+	return not _check(guest_ip_key(address)).ok
+
+
 func _check(key: String) -> GSResult:
 	if not _bans.has(key):
 		return GSResult.success(null)
@@ -265,7 +270,15 @@ func ban_guests_at(
 	if cap > 0 and (duration_sec <= 0 or duration_sec > cap):
 		duration_sec = cap
 
-	await _add(guest_ip_key(host), {
+	# Never shortened: a second banned account here must not free the first one's guests early.
+	var key := guest_ip_key(host)
+	if guests_refused_at(host):
+		var until := int((_bans[key] as Dictionary).get("expires_at", 0))
+		var wanted := _expiry(duration_sec)
+		if until == 0 or (wanted > 0 and until > wanted):
+			return
+
+	await _add(key, {
 		"kind": "guest_ip",
 		"target": host,
 		"linked_uid": uid,
@@ -327,6 +340,7 @@ func unban(key_or_target: String, by: String = "console") -> GSResult:
 		key_or_target,
 		uid_key(key_or_target),
 		ip_key(key_or_target),
+		guest_ip_key(key_or_target),
 	])
 
 	for key in candidates:
@@ -358,11 +372,16 @@ func unban(key_or_target: String, by: String = "console") -> GSResult:
 
 ## Lifts the guests-only address bans left behind by banning [param uid].
 func lift_guest_bans(uid: String) -> void:
+	var lifted := false
 	for k in _bans.keys():
 		var ban: Dictionary = _bans[k]
 		if str(ban.get("kind", "")) == "guest_ip" and str(ban.get("linked_uid", "")) == uid:
 			if (await _store().remove(k)).ok:
 				_bans.erase(k)
+				lifted = true
+	if lifted:
+		_dirty = true
+		save_bans()
 
 
 ## Removes expired bans from the in-memory set. Local only: a shared [GSBanStore] owns its

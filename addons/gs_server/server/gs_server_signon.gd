@@ -120,7 +120,7 @@ func _on_credentials(peer_id: int, payload: Dictionary) -> void:
 
 	var identity := await _authenticate(session, payload)
 
-	if identity == null:
+	if identity == null or not session.is_active():
 		return
 
 	session.identity = identity
@@ -136,6 +136,7 @@ func _on_credentials(peer_id: int, payload: Dictionary) -> void:
 			{"user": session.label(), "why": admitted.error.detail}
 		)
 		_reject_session(session, admitted.error.message)
+		await _ban_guests_behind(session)
 		return
 
 	_take_seat(session)
@@ -345,6 +346,10 @@ func _authenticate(
 	else:
 		res = await auth.call("authenticate", credential, session.address)
 
+	# Left during sign-in: seating it now would kick the same account's live connection.
+	if not session.is_active():
+		return null
+
 	if not (res is GSResult):
 		GSLog.error(
 			CHANNEL, "the auth service returned something unexpected"
@@ -418,6 +423,20 @@ func _claim_slot(session: GSClientSession) -> bool:
 
 ## Moves an authenticated client into content sync, or straight to loading.
 func _advance_to_content(session: GSClientSession) -> void:
+	# A joiner during a change's sync fetches the game being changed to, not the one about to go.
+	var syncing: GSGameDescriptor = games.syncing_descriptor() if games != null else null
+	if syncing != null:
+		session.transition_to(GSClientSession.State.DOWNLOADING)
+		session.request_content(syncing.content_key())
+		client_state_changed.emit(session)
+		send_kind(session.peer_id, GSEnvelope.CONTENT_SYNC, content_sync_info(
+			syncing.manifest_url,
+			Array(syncing.content_groups),  # perf-lint: allow alloc once a join
+			syncing.content_key(),
+			syncing.dependencies
+		))
+		return
+
 	var manifest_url := ""
 	if games != null:
 		manifest_url = games.current_manifest_url()
@@ -435,7 +454,7 @@ func _advance_to_content(session: GSClientSession) -> void:
 		return
 
 	session.transition_to(GSClientSession.State.DOWNLOADING)
-	session.content_progress = 0.0
+	session.request_content(games.current_content_key() if games != null else "")
 	client_state_changed.emit(session)
 
 	send_kind(session.peer_id, GSEnvelope.CONTENT_SYNC, content_sync_info(
@@ -504,9 +523,17 @@ func _on_content_ready(peer_id: int, payload: Dictionary) -> void:
 		# The pending game counts, not only the current one: during a `changelevel` the key a client
 		# correctly reports is the one the server is not running yet. Comparing the current game alone
 		# rejected every client on every content-bearing change; builtin-only suites cannot see it.
+	if content_key != session.content_requested and session.content_superseded.has(content_key):
+		GSLog.debug(CHANNEL, "late content.ready for a superseded sync ignored", {
+			"user": session.label(), "reported": content_key,
+		})
+		return
+
 	var acceptable := PackedStringArray()
 
-	if games != null:
+	if session.content_requested != "":
+		acceptable.append(session.content_requested)
+	elif games != null:
 		var current := games.current_content_key()
 		if current != "":
 			acceptable.append(current)
@@ -554,7 +581,15 @@ func _send_load_game(session: GSClientSession) -> void:
 	# the server's values already in its link rather than predicting a few ticks under its
 	# own defaults. Again on every game change: the new game's module registered its own.
 	_send_replicated_cvars(session)
+	# The load is timed from here, not from when a change's sync parked it in LOADING.
+	session.restart_state_clock()
 	send_kind(session.peer_id, GSEnvelope.LOAD_GAME, info)
+
+
+## Whether a session has the next game's content and waits in LOADING for the change to swap.
+func _awaits_swap(session: GSClientSession) -> bool:
+	return games != null and games.phase == GSGameManager.Phase.SYNCING \
+		and session.content_key != "" and session.content_key == games.pending_content_key()
 
 
 # Replicated cvars: the whole FLAG_REPLICATED table goes before each LOAD_GAME, and a change or a
@@ -563,12 +598,22 @@ func _send_load_game(session: GSClientSession) -> void:
 
 
 ## A client reporting that it has finished loading and is ready to play.
-func _on_loaded(peer_id: int, _payload: Dictionary) -> void:
+func _on_loaded(peer_id: int, payload: Dictionary) -> void:
 	var session: GSClientSession = _sessions.get(peer_id)
 	if session == null:
 		return
 
 	session.touch()
+
+	# A load overtaken by a game change is not the load this server is waiting for.
+	var loaded_game := GSEnvelope.text(payload, "game")
+	if games != null and loaded_game != "" and loaded_game != str(games.load_info().get("game_id", "")):
+		GSLog.debug(CHANNEL, "late loaded for another game ignored", {
+			"user": session.label(), "loaded": loaded_game,
+		})
+		return
+	if _awaits_swap(session):
+		return
 
 	if not session.transition_to(GSClientSession.State.SPAWNED):
 		return

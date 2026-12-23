@@ -11,7 +11,7 @@ const DEAD_UDP_PORT := 27739
 const WORLD := preload("res://examples/fixtures/mixed_world.gd")
 
 ## How many checks a clean run makes; asserted, so a section that aborts part-way shows.
-const CHECKS := 31
+const CHECKS := 32
 
 
 var _outcomes: Dictionary = {}
@@ -83,6 +83,7 @@ func _boot() -> bool:
 	config.max_players = 8
 	# The default, written out because it is the point of the suite.
 	config.transport_mode = "dual"
+	config.ws_trust_proxy_address = true
 	config.a2s_enabled = false
 	config.query_enabled = false
 	config.hibernate_when_empty = false
@@ -108,6 +109,11 @@ func _boot() -> bool:
 	if not _check(booted.ok, "it boots", str(booted.error)):
 		_done()
 		return false
+
+	_check(
+		config.transport.get("trust_proxy_address") == true,
+		"and its WebSocket side takes a local proxy's word for a player's address"
+	)
 
 	var game := GSGameDescriptor.new()
 	game.game_id = "mixed"
