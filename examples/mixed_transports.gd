@@ -110,11 +110,6 @@ func _boot() -> bool:
 		_done()
 		return false
 
-	_check(
-		config.transport.get("trust_proxy_address") == true,
-		"and its WebSocket side takes a local proxy's word for a player's address"
-	)
-
 	var game := GSGameDescriptor.new()
 	game.game_id = "mixed"
 	game.display_name = "Mixed"
@@ -137,6 +132,10 @@ func _boot() -> bool:
 		opened != null and opened.ok and str(_server.describe()["transport"]) != "",
 		"and open_listener() opens it",
 		str(opened.error) if opened != null else "no open_listener()"
+	)
+	_check(
+		config.transport != null and config.transport.get("trust_proxy_address") == true,
+		"and its WebSocket side takes a local proxy's word for a player's address"
 	)
 
 	_done()
