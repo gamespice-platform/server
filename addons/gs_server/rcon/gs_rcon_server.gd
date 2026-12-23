@@ -515,6 +515,12 @@ func _execute(
 
 	server.console.execute(trimmed, ctx)
 
+	# `changelevel` and `ban` reply after an await; the one response waits for them.
+	if ctx.pending.count > 0:
+		await ctx.pending.settled
+		if not _clients.has(client):
+			return
+
 	_send_response(client, packet_id, "\n".join(lines))
 
 

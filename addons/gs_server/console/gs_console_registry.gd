@@ -57,6 +57,9 @@ var _commands: Dictionary = {}
 ## alias -> command string
 var _aliases: Dictionary = {}
 
+## Alias names on the current expansion stack.
+var _expanding: Dictionary[String, bool] = {}
+
 ## Pending command strings.
 var _buffer: Array[String] = []
 

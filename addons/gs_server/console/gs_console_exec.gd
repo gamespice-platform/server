@@ -35,12 +35,16 @@ func _execute_one(statement: String, ctx_template: GSCmdContext) -> GSResult:
 	var args := PackedStringArray(Array(tokens).slice(1))
 
 	# Aliases expand before anything else, so an alias may name a cvar or wrap a
-	# sequence of commands.
-	if _aliases.has(name):
+	# sequence of commands. A name already being expanded is read as the command or
+	# cvar itself, so an alias naming itself (or two naming each other) terminates.
+	if _aliases.has(name) and not _expanding.has(name):
 		var expansion := str(_aliases[name])
 		if not args.is_empty():
 			expansion += " " + " ".join(Array(args))
-		return execute(expansion, ctx_template)
+		_expanding[name] = true
+		var expanded := execute(expansion, ctx_template)
+		_expanding.erase(name)
+		return expanded
 
 	var ctx := _build_context(name, args, ctx_template)
 
@@ -87,6 +91,7 @@ func _build_context(
 	ctx.immunity = template.immunity
 	ctx.reply_sink = template.reply_sink
 	ctx.address = template.address
+	ctx.pending = template.pending
 	return ctx
 
 
@@ -182,10 +187,21 @@ func _run_command(cmd: GSConCommand, ctx: GSCmdContext) -> GSResult:
 			}
 		)
 
-	cmd.handler.call(ctx)
+	_call_handler(cmd, ctx)
 	command_executed.emit(ctx)
 
 	return GSResult.success(null)
+
+
+## Runs a handler, counting it in [member GSCmdContext.pending] for as long as it awaits.
+## A synchronous handler has finished, and been uncounted, by the time this returns.
+func _call_handler(cmd: GSConCommand, ctx: GSCmdContext) -> void:
+	var pending := ctx.pending
+	pending.count += 1
+	await cmd.handler.call(ctx)  # perf-lint: allow dynamic_call the handler dispatch, once per command, moved from _run_command
+	pending.count -= 1
+	if pending.count == 0:
+		pending.settled.emit()
 
 
 ## Reads or writes a cvar typed bare at the console.

@@ -21,6 +21,11 @@ enum Source {
 	CLIENT,
 }
 
+class Pending extends RefCounted:
+	signal settled
+	var count: int = 0
+
+
 var source: Source = Source.CONSOLE
 
 ## The command name as typed.
@@ -47,6 +52,10 @@ var reply_sink: Callable = Callable()
 
 ## Address the command came from, for logs.
 var address: String = ""
+
+## Handlers still awaiting (`changelevel`, `ban`). Shared by every statement of one line, so a
+## caller that sends one response can await [signal Pending.settled] while [member Pending.count] > 0.
+var pending: Pending = Pending.new()
 
 ## Lines this command produced, kept regardless of the sink so a programmatic caller can read them.
 var output: PackedStringArray = PackedStringArray()

@@ -213,9 +213,19 @@ func run_command_as_uid(
 	ctx.immunity = int(held["immunity"])
 	ctx.reply_sink = func(line: String) -> void: lines.append(line)
 
+	# A ';' in an argument (or the name) would run a second command with this uid's rights.
+	if command.contains(";"):
+		return lines
+
 	var line := command
+	var splits := ";" in "".join(args)
 
 	for arg in args:
+		if splits:
+			# Quotes cannot be escaped, so an embedded one would reopen the line to splitting.
+			arg = arg.replace("\"", "")
+			if arg.contains(";") or arg.contains(" "):
+				arg = "\"%s\"" % arg
 		line += " " + arg
 
 	console.execute(line, ctx)

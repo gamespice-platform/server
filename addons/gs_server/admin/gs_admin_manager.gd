@@ -31,6 +31,8 @@ var _admins: Dictionary = {}
 var _groups: Dictionary = {}
 
 var _file_modified_time: int = 0
+## Modified time of the last malformed file reported, so the reload timer says it once.
+var _reported_bad_time: int = 0
 var _reload_timer: Timer = null
 
 
@@ -289,11 +291,14 @@ func load_admins() -> GSResult:
 		# A malformed admin file must not silently mean "no admins" — that turns a
 		# typo into an unmoderated server. Report loudly and keep whatever was
 		# loaded before.
-		GSLog.error(
-			CHANNEL,
-			"the admin file is malformed; permissions were NOT loaded",
-			{"path": path, "detail": read.error.detail}
-		)
+		var bad_time := FileAccess.get_modified_time(path)
+		if bad_time != _reported_bad_time:
+			_reported_bad_time = bad_time
+			GSLog.error(
+				CHANNEL,
+				"the admin file is malformed; permissions were NOT loaded",
+				{"path": path, "detail": read.error.detail}
+			)
 		return read
 
 	var data: Variant = read.value

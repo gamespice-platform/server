@@ -138,7 +138,6 @@ addons/gs_server/console/gs_console_exec.gd::_execute_one::alloc	3
 addons/gs_server/console/gs_console_exec.gd::_execute_one::string_build	4
 addons/gs_server/console/gs_console_exec.gd::_process::dynamic_call	1
 addons/gs_server/console/gs_console_exec.gd::_run_command::alloc	3
-addons/gs_server/console/gs_console_exec.gd::_run_command::dynamic_call	1
 addons/gs_server/console/gs_console_exec.gd::_run_command::string_build	6
 addons/gs_server/console/gs_console_exec.gd::_run_cvar::alloc	1
 addons/gs_server/console/gs_console_exec.gd::aliases::untyped_array	1
