@@ -178,12 +178,22 @@ func cast_vote(session: GSClientSession, yes: bool) -> GSResult:
 
 	# End as soon as the outcome cannot change: everyone eligible has voted. Waiting
 	# out the timer at that point is pure delay.
-	if _ballots.size() >= int(_vote.get("eligible", 0)):
-		_finish()
+	_finish_if_everyone_voted()
 
 	return GSResult.success(
 		"Vote changed." if changed else "Vote recorded."
 	)
+
+
+## Counted now, not when the vote opened: people join and leave while it runs.
+func _refresh_eligible() -> void:
+	_vote["eligible"] = maxi(1, server.player_count())
+
+
+func _finish_if_everyone_voted() -> void:
+	_refresh_eligible()
+	if _ballots.size() >= int(_vote.get("eligible", 0)):
+		_finish()
 
 
 func _on_client_left(session: GSClientSession, _reason: String) -> void:
@@ -192,14 +202,15 @@ func _on_client_left(session: GSClientSession, _reason: String) -> void:
 
 	_ballots.erase(session.userid)
 
-	# Recomputed rather than decremented, so it stays right when several leave.
-	_vote["eligible"] = maxi(1, server.player_count())
-
 	if int(_vote.get("started_by_userid", 0)) == session.userid:
 		# The starter leaving is usually a votekick target's accuser giving up, or
 		# somebody trying to dodge the result. Either way the vote stands; only its
 		# attribution changes.
 		_vote["started_by"] = "%s (left)" % str(_vote.get("started_by", ""))
+
+	# The one person still to vote may be the one who left.
+	if not _ballots.is_empty():
+		_finish_if_everyone_voted()
 
 
 
@@ -208,6 +219,7 @@ func _finish() -> void:
 		return
 
 	_timer.stop()
+	_refresh_eligible()
 
 	var yes := 0
 	var no := 0

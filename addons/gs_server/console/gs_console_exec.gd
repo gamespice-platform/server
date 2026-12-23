@@ -197,6 +197,15 @@ func _run_cvar(c: GSConVar, ctx: GSCmdContext) -> GSResult:
 	# Everything after the name, so `hostname My Cool Server` works without quotes.
 	var value := ctx.rest(0)
 
+	# The same flag `set` asks for. Chat only checks that a line STARTS with a command, so
+	# without this `!help; sv_cheats 1` let any player write any variable.
+	if not ctx.is_trusted() and not ctx.has_permission(GSAdminFlags.CVAR):
+		ctx.reply("You do not have permission to change '%s'." % c.name)  # perf-lint: allow string_build once a typed line
+		command_refused.emit(ctx, "missing permission " + GSAdminFlags.CVAR)  # perf-lint: allow string_build once a typed line
+		return GSResult.fail(
+			GSError.CODE_FORBIDDEN, "Missing permission '%s'." % GSAdminFlags.CVAR  # perf-lint: allow string_build once a typed line
+		)
+
 	var res := c.set_value(value, _context_dict(c, ctx))
 
 	if not res.ok:

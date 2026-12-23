@@ -254,6 +254,19 @@ func _register_limit_cvars() -> void:
 	_register_wire_limit_cvars()
 
 
+func _register_rcon_connection_cvars() -> void:
+	console.cvar(
+		"sv_rcon_max_pending_bytes", str(GSRconServer.Outbox.MAX_PENDING_BYTES),
+		"Most reply bytes held for an RCON client that is not reading; past it the client is dropped; 0 = unlimited.",
+		GSConVar.FLAG_ARCHIVE
+	).with_min(0)
+	console.cvar(
+		"sv_rcon_max_unauthed", str(GSRconServer.MAX_UNAUTHED_PER_ADDRESS),
+		"Most RCON connections one address may hold without having authenticated; 0 = unlimited.",
+		GSConVar.FLAG_ARCHIVE
+	).with_min(0)
+
+
 func _register_wire_limit_cvars() -> void:
 	console.cvar(
 		"sv_max_name_length", "32",
@@ -300,6 +313,7 @@ func _register_wire_limit_cvars() -> void:
 		"Largest RCON response body per packet (bytes); longer output is split at line boundaries; 0 = never split.",
 		GSConVar.FLAG_ARCHIVE
 	).with_min(0)
+	_register_rcon_connection_cvars()
 	console.cvar(
 		"sv_notice_max_text", str(GSNotice.MAX_TEXT),
 		"Longest notice text (characters); longer is cut with an error; 0 = unlimited.",

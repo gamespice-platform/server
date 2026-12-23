@@ -25,6 +25,12 @@ const MAX_PACKET_BYTES := 4096
 ## inconsistently. 0 = never split.
 const MAX_RESPONSE_BYTES := 3500
 
+## Default for cvar [code]sv_rcon_max_unauthed[/code]: sockets one address may hold open without
+## the password. 0 = unlimited.
+const MAX_UNAUTHED_PER_ADDRESS := 8
+
+const Outbox := preload("res://addons/gs_server/rcon/gs_rcon_outbox.gd")
+
 signal authenticated(address: String)
 signal auth_failed(address: String, attempts: int)
 signal command_received(address: String, command: String)
@@ -181,6 +187,11 @@ func _accept_from(listener: TCPServer, websocket: bool) -> void:
 			peer.disconnect_from_host()
 			continue
 
+		if _too_many_unauthed(address):
+			_log_refusal(address, "RCON connection refused: too many unauthenticated connections")
+			peer.disconnect_from_host()
+			continue
+
 		var ws: WebSocketPeer = null
 
 		if websocket:
@@ -206,6 +217,7 @@ func _accept_from(listener: TCPServer, websocket: bool) -> void:
 			"authed": false,
 			"address": address,
 			"buffer": PackedByteArray(),
+			"out": Outbox.new(),
 			"connected_at": Time.get_ticks_msec(),
 		})
 		_next_client_id += 1
@@ -215,6 +227,20 @@ func _accept_from(listener: TCPServer, websocket: bool) -> void:
 			"RCON client connected",
 			{"from": address, "websocket": websocket}
 		)
+
+
+func _too_many_unauthed(address: String) -> bool:
+	var limit := MAX_UNAUTHED_PER_ADDRESS
+	if server.console != null:
+		limit = server.console.get_int("sv_rcon_max_unauthed", limit)
+	if limit <= 0:
+		return false
+
+	var held := 0
+	for client: Dictionary in _clients:
+		if not bool(client["authed"]) and client["address"] == address:
+			held += 1
+	return held >= limit
 
 
 func _poll_clients() -> void:
@@ -259,6 +285,15 @@ func _poll_client(client: Dictionary) -> bool:
 
 		while ws.get_available_packet_count() > 0:
 			var packet := ws.get_packet()
+			var text_limit := packet_limit_bytes()
+			if text_limit > 0 and packet.size() > text_limit:
+				GSLog.warn(
+					CHANNEL,
+					"dropping an RCON client that sent too much data",
+					{"from": client["address"], "bytes": packet.size(),  # perf-lint: allow alloc once a dropped client
+						"setting": "sv_rcon_max_packet_bytes", "limit": text_limit}
+				)
+				return false
 			# A browser panel sends a plain command string rather than framing it
 			# as a binary RCON packet; there is nothing to gain from making JavaScript
 			# build binary packets.
@@ -273,6 +308,9 @@ func _poll_client(client: Dictionary) -> bool:
 		return false
 	if status != StreamPeerTCP.STATUS_CONNECTED:
 		return true
+
+	if not _flush(client):
+		return false
 
 	var available := tcp.get_available_bytes()
 	if available <= 0:
@@ -294,7 +332,18 @@ func _poll_client(client: Dictionary) -> bool:
 		return false
 
 	client["buffer"] = _consume_packets(client, buffer)
-	return true
+	return _flush(client)
+
+
+## Returns false when the client should be dropped.
+func _flush(client: Dictionary) -> bool:  # perf-lint: allow untyped_array the client record
+	var limit := Outbox.MAX_PENDING_UNAUTHED_BYTES
+	if bool(client["authed"]):
+		limit = Outbox.MAX_PENDING_BYTES
+		if server.console != null:
+			limit = server.console.get_int("sv_rcon_max_pending_bytes", limit)
+	var out: Outbox = client["out"]
+	return out.flush(client["tcp"], limit, client["address"])
 
 
 
@@ -585,8 +634,8 @@ func _send_packet(
 	packet.append(0)
 	packet.append(0)
 
-	var tcp: StreamPeerTCP = client["tcp"]
-	tcp.put_data(packet)
+	# Sent by _flush() at the end of this client's poll.
+	(client["out"] as Outbox).add(packet)
 
 
 

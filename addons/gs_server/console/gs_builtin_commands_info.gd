@@ -115,7 +115,10 @@ static func _register_status(server: Node, console: GSConsole) -> void:
 	console.command(
 		"status",
 		func(ctx: GSCmdContext) -> void:
-			ctx.reply_lines(server.status_lines()),
+			# Any player can type this in chat, and a network address is not theirs to read.
+			ctx.reply_lines(server.status_lines(
+				ctx.is_trusted() or ctx.has_permission(GSAdminFlags.BAN)
+			)),
 		"Show server and player status."
 	)
 

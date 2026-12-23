@@ -12,6 +12,10 @@ const SERVICE := &"gs_admin_manager"
 ## Emitted when the admin file is loaded or reloaded.
 signal admins_loaded(count: int)
 
+## The table changed, by a load or an edit. [GSServer] re-resolves everyone connected, so a
+## demotion takes effect now rather than at the next join.
+signal admins_changed
+
 ## Emitted when a player's permissions are resolved, for audit logging.
 signal permissions_resolved(session: GSClientSession, flags: PackedStringArray)
 
@@ -264,9 +268,6 @@ func uid_has_permission(uid: String, flag: String) -> bool:
 
 ## Loads the admin file. A missing file is not an error.
 func load_admins() -> GSResult:
-	_admins.clear()
-	_groups.clear()
-
 	var path := config.admins_path
 
 	if not FileAccess.file_exists(path):
@@ -277,7 +278,10 @@ func load_admins() -> GSResult:
 		)
 		# Written so an operator has something to edit rather than having to
 		# discover the format.
+		_admins.clear()
+		_groups.clear()
 		_write_template(path)
+		admins_changed.emit()
 		return GSResult.success(0)
 
 	var read := GSPaths.read_json(path)
@@ -299,6 +303,10 @@ func load_admins() -> GSResult:
 		)
 
 	var d := data as Dictionary
+
+	# Only now: a file that does not parse leaves the loaded table alone.
+	_admins.clear()
+	_groups.clear()
 
 	if d.get("groups") is Dictionary:
 		for name in (d["groups"] as Dictionary):
@@ -323,12 +331,16 @@ func load_admins() -> GSResult:
 	)
 
 	admins_loaded.emit(_admins.size())
+	admins_changed.emit()
 	return GSResult.success(_admins.size())
 
 
 func save_admins() -> GSResult:
 	var payload := {"groups": _groups, "admins": _admins}
 	var written := GSPaths.write_json(config.admins_path, payload)
+
+	# Even when the write failed: the table in memory is what resolve() reads.
+	admins_changed.emit()
 
 	if written.ok:
 		_file_modified_time = FileAccess.get_modified_time(config.admins_path)
@@ -432,6 +444,35 @@ func set_admin(
 	)
 
 	return save_admins()
+
+
+## Whether [param ctx] may write [param uid]'s entry with these powers. The [code]admin[/code]
+## flag manages admins BELOW its holder; without this it was root, one `admin_add` away.
+func may_grant(
+	ctx: GSCmdContext,
+	uid: String,
+	flags: PackedStringArray = PackedStringArray(),
+	groups: PackedStringArray = PackedStringArray(),
+	immunity: int = 0
+) -> GSResult:
+	if ctx.is_trusted() or ctx.has_permission(GSAdminFlags.ROOT):
+		return GSResult.success(true)
+
+	if _admins.has(uid) and not ctx.outranks(int(uid_permissions(uid)["immunity"])):
+		return GSResult.fail(GSError.CODE_FORBIDDEN, "'%s' has immunity equal to or above yours." % uid)
+
+	var wanted := flags
+	var rank := immunity
+	for group: String in groups:
+		var g: Dictionary = _groups.get(group, {})  # perf-lint: allow untyped_array parsed JSON
+		wanted = GSAdminFlags.merge(wanted, _flags_of(g))
+		rank = maxi(rank, int(g.get("immunity", 0)))
+
+	if not GSAdminFlags.granted_all(ctx.permissions, wanted):
+		return GSResult.fail(GSError.CODE_FORBIDDEN, "You cannot grant a permission you do not hold.")
+	if rank > 0 and not ctx.outranks(rank):
+		return GSResult.fail(GSError.CODE_FORBIDDEN, "You cannot grant immunity equal to or above yours.")
+	return GSResult.success(true)
 
 
 func remove_admin(uid: String) -> GSResult:

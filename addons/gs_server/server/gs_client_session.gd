@@ -377,7 +377,7 @@ func label() -> String:
 
 
 ## A `status`-style line.
-func status_line() -> String:
+func status_line(show_address: bool = true) -> String:
 	var duration := connected_seconds()
 	var clock := "%d:%02d" % [duration / 60, duration % 60]
 
@@ -399,7 +399,7 @@ func status_line() -> String:
 		str(ping_ms) if ping_ms >= 0 else "-",
 		flags,
 		uid() if uid() != "" else "-",
-		address,
+		address if show_address else "-",
 	]
 
 

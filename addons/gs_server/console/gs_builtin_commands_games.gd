@@ -213,12 +213,8 @@ static func _register_admin(server: Node, console: GSConsole) -> void:
 			if not res.ok:
 				ctx.reply_error(res)
 				return
-			ctx.reply("Reloaded %d admin entries." % res.value)
-
-			# Re-resolve everyone who is already connected: a promotion that only
-			# applies to future joins is a confusing half-measure.
-			for session in server.sessions():
-				server.admins.resolve(session),
+			# Everyone connected is re-resolved by GSServer, on `admins_changed`.
+			ctx.reply("Reloaded %d admin entries." % res.value),
 		"Reload the admin file.",
 		GSAdminFlags.ADMIN
 	)
@@ -262,6 +258,11 @@ static func _register_admin_add(server: Node, console: GSConsole) -> void:
 
 			var immunity := ctx.arg_int(2, 0)
 
+			var allowed: GSResult = server.admins.may_grant(ctx, ctx.arg(0), flags, groups, immunity)
+			if not allowed.ok:
+				ctx.reply_error(allowed)
+				return
+
 			var res: GSResult = server.admins.set_admin(
 				ctx.arg(0), flags, immunity, groups, ctx.arg(3)
 			)
@@ -297,6 +298,11 @@ static func _register_admin_remove(server: Node, console: GSConsole) -> void:
 	console.command(
 		"admin_remove",
 		func(ctx: GSCmdContext) -> void:
+			var allowed: GSResult = server.admins.may_grant(ctx, ctx.arg(0))
+			if not allowed.ok:
+				ctx.reply_error(allowed)
+				return
+
 			var res: GSResult = server.admins.remove_admin(ctx.arg(0))
 			if not res.ok:
 				ctx.reply_error(res)

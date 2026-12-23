@@ -359,6 +359,8 @@ func _resolve_moderation() -> void:
 		# Created nodes have already run _ready() by the time we set config, so the
 		# load is triggered explicitly rather than relying on _ready ordering.
 		admins.load_admins()
+		if not admins.admins_changed.is_connected(_on_admins_changed):
+			admins.admins_changed.connect(_on_admins_changed)
 		_attach_auth_admin_source()
 
 	if bans_ref == null:
@@ -446,6 +448,11 @@ func _resolve(ref: GSNodeRef, what: String) -> Node:
 		)
 		return null
 	return res.value
+
+
+func _on_admins_changed() -> void:
+	for session: GSClientSession in sessions():
+		admins.resolve(session)
 
 
 ## Attaches GameSpice Auth's admin source when present, found through [GSRegistry] so GameSpice Server

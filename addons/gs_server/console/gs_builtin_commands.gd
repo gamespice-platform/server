@@ -121,7 +121,11 @@ static func _register_config_log(server: Node, console: GSConsole) -> void:
 			if cvar == null:
 				ctx.reply("Unknown variable '%s'." % ctx.arg(0))
 				return
-			cvar.reset()
+			# Through set_cvar, not reset(): that one skips the cheat and startup-only flags.
+			var res := console.set_cvar(cvar.name, cvar.default_value, ctx)
+			if not res.ok:
+				ctx.reply_error(res)
+				return
 			ctx.reply("%s reset to %s." % [cvar.name, cvar.display_value()]),
 		"Reset a variable to its default.",
 		GSAdminFlags.CVAR

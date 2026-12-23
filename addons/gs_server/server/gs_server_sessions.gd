@@ -207,8 +207,8 @@ func run_command_as_uid(
 
 	var ctx := GSCmdContext.new()
 	ctx.source = source
-	ctx.command_name = command
-	ctx.arguments = args
+	ctx.command = command
+	ctx.args = args
 	ctx.permissions = held["flags"] as PackedStringArray
 	ctx.immunity = int(held["immunity"])
 	ctx.reply_sink = func(line: String) -> void: lines.append(line)

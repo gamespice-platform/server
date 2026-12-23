@@ -200,7 +200,8 @@ func uptime_seconds() -> int:
 
 
 ## The `status` command's output.
-func status_lines() -> PackedStringArray:
+## [param show_addresses] false leaves out every player's network address.
+func status_lines(show_addresses: bool = true) -> PackedStringArray:
 	var out := PackedStringArray()
 
 	out.append("hostname: %s" % _cv_hostname.get_string())
@@ -242,7 +243,7 @@ func status_lines() -> PackedStringArray:
 	out.append("# userid name                 state      time   ping  flags uid                    addr")
 
 	for session in sessions():
-		out.append(session.status_line())
+		out.append(session.status_line(show_addresses))
 
 	return out
 
