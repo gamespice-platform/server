@@ -176,8 +176,11 @@ var content_extra: PackedStringArray = PackedStringArray()
 
 ## Awaited after a content sync's packs are mounted and before the client reports them ready, on
 ## every sync, a game change included: `func(info: Dictionary)`, the sync's payload. A host uses it
-## to mount what the player adds to this server. It cannot fail the join.
+## to mount what the player adds to this server. It cannot fail the join, and [member content_gate_timeout_sec] bounds how long it can hold one.
 var content_gate: Callable = Callable()
+
+## The most seconds [member content_gate] holds a join; it then runs on by itself. 0 = no limit.
+@export_range(0.0, 3600.0, 1.0) var content_gate_timeout_sec: float = 120.0
 
 var last_error: GSError = null
 

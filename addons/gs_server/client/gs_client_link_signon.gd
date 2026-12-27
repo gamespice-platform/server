@@ -3,6 +3,8 @@ extends "res://addons/gs_server/client/gs_client_link_connect.gd"
 
 ## The challenge, credentials and content sync of [GSClientLink].
 
+const _ContentGate := preload("gs_content_gate.gd")
+
 
 ## Refuses a server whose RPC set or protocol differs: Godot would silently drop every
 ## message after the first, which the player sees as a spinner and "Timed out".
@@ -266,7 +268,7 @@ func _on_content_sync(_peer_id: int, info: Dictionary) -> void:
 		return
 
 	if content_gate.is_valid():
-		await content_gate.call(info)
+		await _ContentGate.hold(get_tree(), content_gate, info, content_gate_timeout_sec)
 		if gen != _load_gen:
 			return
 

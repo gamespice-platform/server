@@ -4,6 +4,11 @@ extends "res://examples/selftest/content_switch_base.gd"
 ## Other suites switch between games in the build, which skips the content sync; this runs it: fetch, readiness wait, timeout, re-load.
 ## Two [MultiplayerAPI] instances in one process, both link nodes named [code]Server[/code] since RPCs route by node path.
 
+signal _never()
+
+const GATE := preload("res://addons/gs_server/client/gs_content_gate.gd")
+
+
 func _ready() -> void:
 	GSLog.set_level(
 		GSLog.Level.DEBUG if "--verbose" in OS.get_cmdline_user_args()
@@ -24,6 +29,7 @@ func _run() -> void:
 				await _test_switch_back()
 				await _test_switch_to_delivered_again()
 				_check_bases_are_not_duplicated()
+				await _test_gate_limit()
 				await _test_failed_change()
 				_test_overtaken_reports()
 				await _test_disconnect_mid_load()
@@ -52,6 +58,34 @@ func _run() -> void:
 		print("  FAIL  %s" % line)
 
 	get_tree().quit(1 if _failed > 0 else 0)
+
+
+## A gate that never returns (a stuck download of the player's own additions) must not hold the join.
+func _test_gate_limit() -> void:
+	_section("a content gate that never returns does not hold the client")
+	var calls: Array[String] = []
+	_link.content_gate_timeout_sec = 0.5
+	_link.content_gate = func(info: Dictionary) -> void:
+		calls.append(str(info.get("content_key", "")))
+		await _never
+	var info := {"content_key": "%s@%s" % [PACK_ID, PACK_VERSION]}
+	var began := Time.get_ticks_msec()
+	var over := [false]
+	var wait := func() -> void:
+		await GATE.hold(get_tree(), _link.content_gate, info, _link.content_gate_timeout_sec)
+		over[0] = true
+	wait.call()
+	_check(not over[0], "the gate holds the client while it runs")
+	_check(await _until(func() -> bool: return over[0], 5.0), "and lets it go at the limit")
+	_check(Time.get_ticks_msec() - began >= 400 and calls.size() == 1, "not before it, after one call (%s)" % [calls])
+	_link.content_gate = func(_info: Dictionary) -> void: pass
+	_link.content_gate_timeout_sec = 0.0
+	over[0] = false
+	wait.call()
+	_check(over[0], "a gate that returns at once costs no wait")
+	_link.content_gate = Callable()
+	_link.content_gate_timeout_sec = 120.0
+	_done()
 
 
 func _test_retire_timer_ids() -> void:
