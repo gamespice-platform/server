@@ -677,6 +677,29 @@ func _test_background_grace() -> void:
 	server.release_session(session.peer_id)
 	_done()
 
+func _test_console_body() -> void:
+	_section("console @me")
+	var console := server.console
+	var player := _adopt(971, "127.0.0.1", "Owner")
+	var seen: Array = []
+	console.command("body_probe", func(ctx: GSCmdContext) -> void: seen.append(ctx.session), "test")
+	console.execute("body_probe")
+	_check("a dedicated console has nobody behind it", seen.back() == null)
+	server.console_body_fn = func() -> GSClientSession: return player
+	console.execute("body_probe")
+	_check("a console with an owner runs as their player", seen.back() == player)
+	console.execute("body_probe", GSCmdContext.console("", PackedStringArray()))
+	_check("a console context handed in gets the player too", seen.back() == player)
+	var rcon := GSCmdContext.console("", PackedStringArray())
+	rcon.source = GSCmdContext.Source.RCON
+	console.execute("body_probe", rcon)
+	_check("RCON does not", seen.back() == null)
+	_check("this machine is loopback", GSServer.is_this_machine("127.0.0.1") and not GSServer.is_this_machine("10.0.0.2"))
+	server.console_body_fn = Callable()
+	server.release_session(player.peer_id)
+	_done()
+
+
 func _adopt(peer_id: int, address: String, display_name: String) -> GSClientSession:
 	var session := GSClientSession.new(peer_id, peer_id)
 	session.address = address

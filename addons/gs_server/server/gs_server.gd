@@ -252,6 +252,8 @@ func _resolve_console() -> void:
 	if console_ref == null:
 		console_ref = GSNodeRef.of_created(&"Console", GSConsole)
 	console = _resolve(console_ref, "console") as GSConsole
+	if console != null and not console.body_fn.is_valid():
+		console.body_fn = console_body
 
 
 ## Applies the configured levels, then attaches or creates somewhere for the log to go. Runs

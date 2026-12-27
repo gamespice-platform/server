@@ -76,6 +76,10 @@ var cheats_cvar: GSConVar = null
 ## when [member chat_commands_open] answers instead.
 var chat_commands_cvar: GSConVar = null
 
+## Who `@me` is when the console runs a line: `func() -> GSClientSession` (null for nobody). [GSServer] points it at
+## [method GSServer.console_body]; without it a console line has no player behind it.
+var body_fn: Callable = Callable()
+
 
 
 

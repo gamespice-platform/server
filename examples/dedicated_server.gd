@@ -102,6 +102,7 @@ func _run_selftest() -> void:
 	_test_console()
 	_test_stdin_console()
 	_test_console_source()
+	_test_console_body()
 	_test_argument_completion()
 	_test_cvar_flags()
 	_test_permissions()

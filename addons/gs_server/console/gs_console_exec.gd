@@ -76,7 +76,7 @@ func _build_context(
 	template: GSCmdContext
 ) -> GSCmdContext:
 	if template == null:
-		return GSCmdContext.console(name, args)
+		return _with_body(GSCmdContext.console(name, args))
 
 	# Copy rather than mutate: the caller's template is reused across statements in
 	# one line, and overwriting its args would make `a; b` run `b` twice with a's
@@ -92,6 +92,14 @@ func _build_context(
 	ctx.reply_sink = template.reply_sink
 	ctx.address = template.address
 	ctx.pending = template.pending
+	return _with_body(ctx)
+
+
+## Gives a console line the player sitting at this process, when there is one ([member body_fn]). Only the console:
+## RCON, config files and chat say who they are themselves.
+func _with_body(ctx: GSCmdContext) -> GSCmdContext:
+	if ctx.session == null and ctx.source == GSCmdContext.Source.CONSOLE and body_fn.is_valid():
+		ctx.session = body_fn.call() as RefCounted  # perf-lint: allow dynamic_call once per typed console line
 	return ctx
 
 

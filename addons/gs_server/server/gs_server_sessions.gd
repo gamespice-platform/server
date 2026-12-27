@@ -147,6 +147,33 @@ func _address_of(peer_id: int) -> String:
 	return "unknown"
 
 
+## Set by a process that knows who is at its console (a solo server obeying its owner): `func() -> GSClientSession`.
+var console_body_fn: Callable = Callable()
+
+
+## The player `@me` means at this server's console: [member console_body_fn]'s answer, else the one player connected from
+## this machine to a server with a window (a listen or in-process server). Null on a dedicated server, whose terminal
+## and stdin have nobody behind them.
+func console_body() -> GSClientSession:
+	if console_body_fn.is_valid():
+		return console_body_fn.call() as GSClientSession  # perf-lint: allow dynamic_call once per typed console line
+	if DisplayServer.get_name() == "headless":
+		return null
+	var found: GSClientSession = null
+	for session: GSClientSession in sessions():
+		if session.local or not is_this_machine(session.address):
+			continue
+		if found != null:
+			return null
+		found = session
+	return found
+
+
+## Whether [param address] is this machine; empty is a link with no network at all.
+static func is_this_machine(address: String) -> bool:
+	return address == "" or address == "localhost" or address == "::1" or address.begins_with("127.") or address.begins_with("::ffff:127.")
+
+
 ## Adds a session this server did not create from a socket (a bot, a local player, a test).
 ## Everything that counts players counts sessions, so a participant without one is invisible.
 ## Refuses a peer id already in use.
