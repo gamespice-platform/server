@@ -181,6 +181,8 @@ func _scoreboard_pages_reorder(me: GSClientSession, made: Array[GSClientSession]
 	_check("a kept page older than the ttl is dropped (%d rows)" % stale_rows, stale_rows > 0 and stale_rows < 128)
 
 	var other := made[1]
+	# Seq 10 above replaced the cache: build 9 again, or a changed ping between the two builds fails this.
+	newest = server.scoreboard_pages(me, 9)
 	var viewer := server.scoreboard_pages(other, 9)
 	_check("pages are built once per seq and shared; only `you` differs",
 		viewer.size() == newest.size() and int(viewer[0]["you"]) == other.userid and int(newest[0]["you"]) == me.userid
@@ -245,7 +247,7 @@ func _test_hard_caps() -> void:
 	_check("default sv_envelope_max_kinds 512", c.get_int("sv_envelope_max_kinds", -1) == 512 and GSEnvelope.max_kinds == 512)
 	_check("default sv_envelope_max_kind_bytes 64", c.get_int("sv_envelope_max_kind_bytes", -1) == 64 and GSEnvelope.max_kind_bytes == 64)
 	_check("default rcon packet 4096, response 3500", c.get_int("sv_rcon_max_packet_bytes", -1) == 4096 and c.get_int("sv_rcon_max_response_bytes", -1) == 3500)
-	_check("default notice text 160, id 64, data 8192", GSNotice.max_text == 160 and GSNotice.max_id == 64 and GSNotice.max_data_bytes == 8192)
+	_check("default notice text 160, id 64, data 65536", GSNotice.max_text == 160 and GSNotice.max_id == 64 and GSNotice.max_data_bytes == 65536)
 	_check("default sv_max_immunity 100", c.get_int("sv_max_immunity", -1) == 100 and GSAdminFlags.max_immunity == 100)
 
 	_check_envelope_caps(c)
@@ -262,6 +264,7 @@ func _test_hard_caps() -> void:
 	_check("a shorter cue limit cuts the cue", String(GSNotice.make(&"abcdefgh", "t").cue) == "abcd")
 	c.execute("sv_notice_max_id 0")
 	_check("0 lifts the cue limit", String(GSNotice.make(&"abcdefgh", "t").cue) == "abcdefgh")
+	_check("a 32 KiB menu offer is kept by default", not GSNotice.make(&"", "", -1.0, &"x", {"offer": "x".repeat(32768)}).data.is_empty())
 	var big := {"big": "x".repeat(GSNotice.MAX_DATA_BYTES)}
 	_check("data over the limit is dropped", GSNotice.make(&"", "", -1.0, &"x", big).data.is_empty())
 	c.execute("sv_notice_max_data_bytes 0")
@@ -269,7 +272,7 @@ func _test_hard_caps() -> void:
 	_check("set_limits refuses a negative", not GSNotice.set_limits(1, 1, -1) and GSNotice.max_data_bytes == 0)
 	c.execute("sv_notice_max_text 160")
 	c.execute("sv_notice_max_id 64")
-	c.execute("sv_notice_max_data_bytes 8192")
+	c.execute("sv_notice_max_data_bytes %d" % GSNotice.MAX_DATA_BYTES)
 
 	# Immunity.
 	var admins := server.admins

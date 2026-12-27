@@ -54,7 +54,7 @@ static var max_seconds: float = 3600.0
 
 ## Largest [member data], encoded. Past this it is dropped whole, not cut: half a tree needs
 ## checking for every missing branch.
-const MAX_DATA_BYTES := 8192
+const MAX_DATA_BYTES := 65536
 
 ## A sound id. Empty is silence.
 var cue: StringName = &""
