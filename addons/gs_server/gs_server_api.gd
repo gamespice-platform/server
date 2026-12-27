@@ -5,5 +5,6 @@ extends RefCounted
 ## removed or changes meaning, because every pack built before that no longer compiles.
 
 # What each level added: docs/api-levels.md.
-const LEVEL := 29
+# 30: GSClientLink.content_gate, awaited before a content sync is reported ready. Additive.
+const LEVEL := 30
 const OLDEST := 1

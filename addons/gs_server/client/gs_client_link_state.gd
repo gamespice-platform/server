@@ -174,6 +174,11 @@ var server_content_id: String = ""
 ## What the client was ASKED for: a mount is process-wide, so "is it mounted" cannot say which side wanted it in a process holding a server too. Server-only packs never appear.
 var content_extra: PackedStringArray = PackedStringArray()
 
+## Awaited after a content sync's packs are mounted and before the client reports them ready, on
+## every sync, a game change included: `func(info: Dictionary)`, the sync's payload. A host uses it
+## to mount what the player adds to this server. It cannot fail the join.
+var content_gate: Callable = Callable()
+
 var last_error: GSError = null
 
 ## True once [signal disconnected] has been emitted for the current connection, so the transport's later close does not emit a second, generic reason over the first.

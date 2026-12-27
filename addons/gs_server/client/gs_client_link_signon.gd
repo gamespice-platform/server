@@ -265,6 +265,11 @@ func _on_content_sync(_peer_id: int, info: Dictionary) -> void:
 	if not await _ensure_extra_content(cloud, info, gen):
 		return
 
+	if content_gate.is_valid():
+		await content_gate.call(info)
+		if gen != _load_gen:
+			return
+
 	send_kind(GSEnvelope.CONTENT_READY, {"content_key": content_key})
 
 
