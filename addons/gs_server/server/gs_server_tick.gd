@@ -381,8 +381,6 @@ func _apply_cvars_to_config() -> void:
 	)
 	config.threads_net = console.get_bool("sv_threads_net", config.threads_net)
 	config.threads_npc = console.get_bool("sv_threads_npc", config.threads_npc)
-	config.net_native = console.get_bool("net_native", config.net_native)
-	config.net_native_interest = console.get_bool("net_native_interest", config.net_native_interest)
 	apply_limit_cvars()
 
 

@@ -124,14 +124,6 @@ extends GSConfig
 ## say they can. Off by default; read through [method npc_workers].
 @export var threads_npc: bool = false
 
-## Build snapshots in GameSpice Net's native core (cvar [code]net_native[/code], live). On by default (GDScript costs about 9 times as much at 100 players);
-## the game's wiring ORs it into [code]GSNetConfig.native[/code], and GameSpice Net falls back to GDScript and logs why where the library cannot load.
-@export var net_native: bool = true
-
-## Also run the interest phase in the native core (cvar [code]net_native_interest[/code]; needs [member net_native]). On by default.
-## A strategy the core cannot port exactly (a subclass, a grid, always-on tags) stays in GDScript.
-@export var net_native_interest: bool = true
-
 ## Frames per second while hibernating, on a headless server. NOT the tickrate.
 ## Sockets are read once per frame, so 5 fps answered queries up to 200 ms late and empty servers looked worst in a browser.
 ## Measured: 0.1% of one core at 5 frames, 0.5% at 60, answers in 3 ms.

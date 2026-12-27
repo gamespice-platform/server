@@ -37,22 +37,6 @@ static func register_threads(server: Node) -> void:
 		func(_old: String, value: String) -> void:
 			server.config.threads_npc = value.to_int() != 0
 	)
-	server.console.cvar(
-		"net_native", "1" if server.config.net_native else "0",
-		"Build snapshots in gs-net's native library (same bytes; GDScript if it cannot load).",
-		GSConVar.FLAG_ARCHIVE
-	).changed.connect(
-		func(_old: String, value: String) -> void:
-			server.config.net_native = value.to_int() != 0
-	)
-	server.console.cvar(
-		"net_native_interest", "1" if server.config.net_native_interest else "0",
-		"With net_native, also pick each peer's relevant entities in the native library (GDScript for a strategy it cannot port).",
-		GSConVar.FLAG_ARCHIVE
-	).changed.connect(
-		func(_old: String, value: String) -> void:
-			server.config.net_native_interest = value.to_int() != 0
-	)
 
 
 ## The query protocols, reserved slots and the per-address limit.
