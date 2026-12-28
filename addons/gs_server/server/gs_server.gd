@@ -496,7 +496,7 @@ func _start_listening() -> GSResult:
 		return created.wrap("Could not start listening.")
 
 	_peer = created.value
-	multiplayer.multiplayer_peer = _peer
+	multiplayer.multiplayer_peer = GSMeteredPeer.wrap_holding(_peer)  # holds reliables for a frozen client
 
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
