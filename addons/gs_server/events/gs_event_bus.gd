@@ -30,8 +30,6 @@ var _post_hooks: Dictionary = {}
 var _declared: Dictionary = {}
 
 var _fired_this_frame: int = 0
-## The process frame [member _fired_this_frame] counts, so nothing runs in a frame without events.
-var _fired_frame: int = -1
 ## Flood error rate limit: last error (msec) and drops since it.
 var _flood_warned_ms: int = -1
 var _flood_unreported: int = 0
@@ -47,6 +45,10 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	GSRegistry.unregister_instance(SERVICE, self)
+
+
+func _process(_delta: float) -> void:
+	_fired_this_frame = 0
 
 
 ## Events GameSpice Server itself fires. Declared so `event_list` documents them.
@@ -137,10 +139,6 @@ func hook_count(name: String) -> int:
 func fire(name: String, data: Dictionary = {}) -> GSEvent:
 	var event := GSEvent.new(name, data)
 
-	var frame := Engine.get_process_frames()
-	if frame != _fired_frame:
-		_fired_frame = frame
-		_fired_this_frame = 0
 	_fired_this_frame += 1
 	_total_fired += 1
 
