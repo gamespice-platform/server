@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # History
 
 Stories worth keeping because the bug could come back. The live rule from each is in [../CLAUDE.md](../CLAUDE.md) or a topic doc.

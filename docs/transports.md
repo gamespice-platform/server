@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Browsers over WebSocket, the desktop app over UDP, in one match
 
 `transport_mode` (default `dual`) makes the server listen twice: WebSocket on TCP `port` for browsers and ENet on UDP `effective_enet_port()` (the same number by default) for native clients, behind one `GSDualPeer` (GameSpice Core's `GSTransportDual`). `websocket` is the behaviour before dual; `enet` is native only. Where the build has no ENet, `dual` is WebSocket with a WARN.

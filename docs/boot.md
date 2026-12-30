@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Boot, configuration and the tick rate
 
 ## Boot order is fixed and load-bearing

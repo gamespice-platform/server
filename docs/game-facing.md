@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # What a server gives a game's clients: notices, the scoreboard, chat state, bots
 
 Each is an envelope kind ([signon.md](signon.md#the-rpc-surface-is-frozen-dotenvelope)) or a module helper, so a client without it loses the feature and keeps the game.

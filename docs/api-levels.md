@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # API levels
 
 What each `GSServerApi` level added. The rule for bumping is on `GSAddonApi`; levels 0 and 1 are the original surface.

@@ -114,6 +114,13 @@ The whole collection is at [zeesgames.com](https://zeesgames.com).
 - [`docs/console.md`](docs/console.md): the console, commands and modules.
 - [`docs/signon.md`](docs/signon.md): joining, the signon stages and the client link.
 - [`docs/transports.md`](docs/transports.md): browsers over WebSocket and the desktop app over UDP in one match.
+- [`docs/api-levels.md`](docs/api-levels.md): What each GSServerApi level added.
+- [`docs/design-notes.md`](docs/design-notes.md): The reasoning behind the envelope, the address guard, the event bus, modules and the bot quota, with usage examples.
+- [`docs/game-facing.md`](docs/game-facing.md): GSNotice, the scoreboard roster, chat state, GSBotQuota.
+- [`docs/game-switching.md`](docs/game-switching.md): The change flow, delivered vs built-in games, pack lists, optional addons, the query hook.
+- [`docs/history.md`](docs/history.md): Bug stories worth keeping.
+- [`docs/security.md`](docs/security.md): Permissions, offline permissions, security decisions, shared and external ban lists, the per-address limit.
+- [`docs/testing.md`](docs/testing.md): The four suites and what each covers.
 
 ## Status
 

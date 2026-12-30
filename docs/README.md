@@ -1,3 +1,5 @@
+<p align="right"><a href="../README.md">← Back to README</a></p>
+
 # GameSpice Server docs
 
 The reasoning behind [../CLAUDE.md](../CLAUDE.md)'s rules.

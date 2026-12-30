@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Joining: the signon stages, the envelope and the client link
 
 ## The join state machine

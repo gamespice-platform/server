@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Design notes
 
 Reasoning that used to sit in code comments, kept here so the code carries one line each.
