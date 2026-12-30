@@ -3,29 +3,13 @@ extends "res://addons/gs_server/server/gs_server_sessions.gd"
 
 ## The tick, timeout sweep and cvar registration of [GSServer].
 
+## gs-sim runs the frame and calls [method _sweep_timeouts] and [method _send_scoreboards] when they are due.
+static var _per_frame: Object = ClassDB.instantiate(&"GSSimServerFrame") if ClassDB.class_exists(&"GSSimServerFrame") else null
+
+# native-twin: GSSimServerFrame.server
 func _process(delta: float) -> void:
-	if Engine.is_editor_hint():
-		return
-	if state != State.RUNNING and state != State.HIBERNATING:
-		return
-
-	# Exponential averages rather than a window: two floats, and a heartbeat every two
-	# seconds reads them. The 0.05 is about the last twenty frames.
-	var ms := delta * 1000.0
-	if _frame_ms <= 0.0:
-		_frame_ms = ms
-	_frame_dev_ms = lerpf(_frame_dev_ms, absf(ms - _frame_ms), 0.05)
-	_frame_ms = lerpf(_frame_ms, ms, 0.05)
-
-	_sweep_accum += delta
-	if _sweep_accum >= 1.0:
-		_sweep_accum = 0.0
-		_sweep_timeouts()
-
-	_scoreboard_accum += delta
-	if _scoreboard_accum >= scoreboard_interval_sec:
-		_scoreboard_accum = 0.0
-		_send_scoreboards()
+	if not Engine.is_editor_hint():
+		_per_frame.server(self, delta)
 
 
 ## Drops clients that have been stuck in a stage too long.

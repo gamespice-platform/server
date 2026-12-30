@@ -252,33 +252,10 @@ func _run_cvar(c: GSConVar, ctx: GSCmdContext) -> GSResult:
 	return res
 
 
+# native-twin: GSSimServerFrame.console
 func _process(_delta: float) -> void:
-	if Engine.is_editor_hint():
-		return
-
-	if _wait_frames > 0:
-		_wait_frames -= 1
-		return
-
-	if _buffer.is_empty():
-		return
-
-	var budget := commands_per_frame if commands_per_frame > 0 else _buffer.size()
-	var ran := 0
-
-	while not _buffer.is_empty() and ran < budget:
-		var statement: String = _buffer.pop_front()
-		ran += 1
-
-		# `wait` stops this frame's drain and resumes on a later one. Handled here
-		# rather than as a command because only the buffer can suspend itself.
-		var tokens := tokenize(statement)
-		if not tokens.is_empty() and tokens[0].to_lower() == "wait":
-			_wait_frames = maxi(1, tokens[1].to_int() if tokens.size() > 1 else 1)
-			return
-
-		# Via .call: the statement's own reply text is not a per-frame cost, only the drain is.
-		_execute_one.call(statement, null)
+	if not Engine.is_editor_hint():
+		_per_frame.console(self)
 
 
 func pending_commands() -> int:

@@ -15,9 +15,6 @@ const BUFFER := 4096
 ## line and end of input, so sixty-four in a row is a file or hangup, not a person.
 const EOF_EMPTY_READS := 64
 
-## Seconds between looks at the tap file (see [method _start_tap]).
-const TAP_POLL_SEC := 0.1
-
 ## Where typed lines are attributed from: [constant GSCmdContext.Source.CONSOLE], like a
 ## startup `.cfg`. It bypasses the rcon and chat gates, which bound REMOTE callers.
 @export var source: GSCmdContext.Source = GSCmdContext.Source.CONSOLE
@@ -41,6 +38,9 @@ var _tap_path := ""
 var _tap_offset := 0
 var _tap_partial := ""
 var _tap_clock := 0.0
+
+## gs-sim watches the reader: [method _read_tap] ten times a second, [method _collect] when a read is done.
+static var _per_frame: Object = ClassDB.instantiate(&"GSSimServerFrame") if ClassDB.class_exists(&"GSSimServerFrame") else null
 
 
 ## Starts reading, or explains why it will not.
@@ -114,14 +114,13 @@ static func should_read(kind: int, pipes: bool) -> bool:
 	return false
 
 
+# native-twin: GSSimServerFrame.stdin
 func _process(delta: float) -> void:
-	if _tap_pid > 0:
-		_poll_tap(delta)
-		return
+	_per_frame.stdin(self, delta)
 
-	if _thread == null or _thread.is_alive():
-		return
 
+## Runs what the finished read brought and starts the next one.
+func _collect() -> void:
 	var chunk: String = _thread.wait_to_finish()
 	_thread = null
 
@@ -190,12 +189,8 @@ func _start_tap() -> bool:
 	return true
 
 
-func _poll_tap(delta: float) -> void:
-	_tap_clock += delta
-	if _tap_clock < TAP_POLL_SEC:
-		return
-	_tap_clock = 0.0
-
+## Runs the lines the helper wrote since the last look.
+func _read_tap() -> void:
 	var alive := OS.is_process_running(_tap_pid)
 	var f := FileAccess.open(_tap_path, FileAccess.READ)
 	var got := ""

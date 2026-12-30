@@ -126,7 +126,6 @@ addons/gs_server/console/gs_console_cfg.gd::write_config::hot_gdscript	22
 addons/gs_server/console/gs_console_exec.gd::_call_handler::hot_gdscript	6
 addons/gs_server/console/gs_console_exec.gd::_execute_one::hot_gdscript	31
 addons/gs_server/console/gs_console_exec.gd::_first_token::hot_gdscript	3
-addons/gs_server/console/gs_console_exec.gd::_process::hot_gdscript	17
 addons/gs_server/console/gs_console_exec.gd::_run_command::hot_gdscript	54
 addons/gs_server/console/gs_console_exec.gd::_run_cvar::hot_gdscript	27
 addons/gs_server/console/gs_console_exec.gd::_with_body::hot_gdscript	3
@@ -177,8 +176,6 @@ addons/gs_server/console/gs_convar.gd::with_max::hot_gdscript	3
 addons/gs_server/console/gs_convar.gd::with_min::hot_gdscript	3
 addons/gs_server/console/gs_convar.gd::with_range::hot_gdscript	5
 addons/gs_server/console/gs_convar.gd::with_validator::hot_gdscript	2
-addons/gs_server/console/gs_stdin_console.gd::_poll_tap::hot_gdscript	26
-addons/gs_server/console/gs_stdin_console.gd::_process::hot_gdscript	21
 addons/gs_server/console/gs_stdin_console.gd::_run::hot_gdscript	14
 addons/gs_server/console/gs_stdin_console.gd::_start_read::hot_gdscript	5
 addons/gs_server/console/gs_stdin_console.gd::_start_tap::hot_gdscript	23
@@ -193,7 +190,6 @@ addons/gs_server/events/gs_event.gd::get_string::hot_gdscript	2
 addons/gs_server/events/gs_event.gd::has::hot_gdscript	1
 addons/gs_server/events/gs_event.gd::set_value::hot_gdscript	1
 addons/gs_server/events/gs_event_bus.gd::_declare_builtin::hot_gdscript	13
-addons/gs_server/events/gs_event_bus.gd::_process::hot_gdscript	1
 addons/gs_server/events/gs_event_bus.gd::declare::hot_gdscript	1
 addons/gs_server/events/gs_event_bus.gd::declared_events::hot_gdscript	3
 addons/gs_server/events/gs_event_bus.gd::fire::hot_gdscript	36
@@ -367,7 +363,6 @@ addons/gs_server/rcon/gs_rcon_server.gd::_is_locked_out::hot_gdscript	8
 addons/gs_server/rcon/gs_rcon_server.gd::_log_refusal::hot_gdscript	12
 addons/gs_server/rcon/gs_rcon_server.gd::_poll_client::hot_gdscript	56
 addons/gs_server/rcon/gs_rcon_server.gd::_poll_clients::hot_gdscript	7
-addons/gs_server/rcon/gs_rcon_server.gd::_process::hot_gdscript	5
 addons/gs_server/rcon/gs_rcon_server.gd::_split_to_byte_limit::hot_gdscript	18
 addons/gs_server/rcon/gs_rcon_server.gd::_start::hot_gdscript	35
 addons/gs_server/rcon/gs_rcon_server.gd::_too_many_unauthed::hot_gdscript	10
@@ -512,7 +507,6 @@ addons/gs_server/server/gs_server_teardown.gd::_reject_peer::hot_gdscript	2
 addons/gs_server/server/gs_server_teardown.gd::_reject_session::hot_gdscript	7
 addons/gs_server/server/gs_server_teardown.gd::kick::hot_gdscript	19
 addons/gs_server/server/gs_server_tick.gd::_apply_cvars_to_config::hot_gdscript	33
-addons/gs_server/server/gs_server_tick.gd::_process::hot_gdscript	17
 addons/gs_server/server/gs_server_tick.gd::_sweep_timeouts::hot_gdscript	50
 addons/gs_server/server/gs_server_tick.gd::apply_limit_cvars::hot_gdscript	9
 addons/gs_server/server/gs_server_wire.gd::_broadcast_replicated_cvar::hot_gdscript	10

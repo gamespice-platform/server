@@ -9,6 +9,9 @@ extends Node
 const CHANNEL := "rcon"
 const SERVICE := &"gs_rcon_server"
 
+## gs-sim looks at the sockets every frame and calls the methods below only when one has something to do.
+static var _per_frame: Object = ClassDB.instantiate(&"GSSimServerFrame") if ClassDB.class_exists(&"GSSimServerFrame") else null
+
 ## RCON packet types.
 const TYPE_RESPONSE := 0
 const TYPE_AUTH_RESPONSE := 2
@@ -138,13 +141,10 @@ func is_listening() -> bool:
 
 
 
+# native-twin: GSSimServerFrame.rcon
 func _process(_delta: float) -> void:
-	if Engine.is_editor_hint():
-		return
-
-	_accept_from(_tcp, false)
-	_accept_from(_ws, true)
-	_poll_clients()
+	if not Engine.is_editor_hint():
+		_per_frame.rcon(self)
 
 
 ## Logs a refusal as a WARN the first time per window for [param address], and counts the

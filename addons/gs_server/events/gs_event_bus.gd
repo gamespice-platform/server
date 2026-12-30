@@ -9,6 +9,8 @@ extends Node
 const CHANNEL := "events"
 const SERVICE := &"gs_event_bus"
 
+static var _per_frame: Object = ClassDB.instantiate(&"GSSimServerFrame") if ClassDB.class_exists(&"GSSimServerFrame") else null
+
 ## Emitted after every event, cancelled or not, for logging and relays.
 signal event_fired(event: GSEvent)
 
@@ -47,8 +49,9 @@ func _exit_tree() -> void:
 	GSRegistry.unregister_instance(SERVICE, self)
 
 
+# native-twin: GSSimServerFrame.events
 func _process(_delta: float) -> void:
-	_fired_this_frame = 0
+	_per_frame.events(self)
 
 
 ## Events GameSpice Server itself fires. Declared so `event_list` documents them.
