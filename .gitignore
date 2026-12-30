@@ -14,6 +14,10 @@
 /addons/gs_cloud
 /addons/gs_moderation
 
+# gs-sim: the native library gs-core's transports call (CI fetches the pinned release).
+# bootstrap-natives: gs-sim v0.2.78
+/addons/gs_sim
+
 # Exports
 build/
 export_presets.cfg

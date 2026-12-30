@@ -469,7 +469,9 @@ func _test_a_secret_never_rides_udp() -> void:
 	var seen: Array[Dictionary] = []
 	var server_auth := StandIns._AuthStandIn.new()
 	server_auth.on_authenticate = func(credential: Dictionary) -> void:
-		var counts: Dictionary = _server.multiplayer.multiplayer_peer.call("peer_counts")
+		# The dual peer sits behind the meter [method GSMeteredPeer.wrap] put round it.
+		var meter := GSMeteredPeer.of(_server.multiplayer.multiplayer_peer)
+		var counts: Dictionary = meter.inner.call("peer_counts")
 		seen.append({"token": credential.get("access_token", ""), "enet": counts["enet"]})
 	var client_auth := StandIns._TokenStandIn.new()
 	GSRegistry.register(&"gs_auth_server", server_auth)

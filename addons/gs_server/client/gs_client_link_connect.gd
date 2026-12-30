@@ -137,6 +137,14 @@ func _udp_target(address: String) -> String:
 	return GSTransport.format_address(parts, false)
 
 
+## The meter's hold of reliables for a silent peer is the server's: with a client holding too, neither hears the other again.
+# hot-script: rules once per connect
+func _client_meter(peer: MultiplayerPeer) -> MultiplayerPeer:
+	var metered := GSMeteredPeer.wrap(peer)
+	metered.set(&"hold_silent", false)  # perf-lint: allow dynamic_call native property, once per connect
+	return metered
+
+
 func _connect_with(t: GSTransport, address: String, timeout_sec: float, gen: int) -> GSResult:
 	var created := t.create_client(address)
 	if not created.ok:
@@ -147,7 +155,7 @@ func _connect_with(t: GSTransport, address: String, timeout_sec: float, gen: int
 	# Behind a meter, so a client can draw what its connection is doing (net_stat) on
 	# either transport: WebSocket keeps no counts of its own, and a browser is a
 	# WebSocket client. Invisible to SceneMultiplayer; see GSMeteredPeer.
-	multiplayer.multiplayer_peer = GSMeteredPeer.wrap(created.value)
+	multiplayer.multiplayer_peer = _client_meter(created.value)
 
 	if not multiplayer.connected_to_server.is_connected(_on_connected):
 		multiplayer.connected_to_server.connect(_on_connected)
