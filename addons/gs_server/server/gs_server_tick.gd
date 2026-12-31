@@ -3,81 +3,34 @@ extends "res://addons/gs_server/server/gs_server_sessions.gd"
 
 ## The tick, timeout sweep and cvar registration of [GSServer].
 
-## gs-sim runs the frame and calls [method _sweep_timeouts] and [method _send_scoreboards] when they are due.
-static var _per_frame: Object = ClassDB.instantiate(&"GSSimServerFrame") if ClassDB.class_exists(&"GSSimServerFrame") else null
-
-# native-twin: GSSimServerFrame.server
-func _process(delta: float) -> void:
-	if not Engine.is_editor_hint():
-		_per_frame.server(self, delta)
-
 
 ## Drops clients that have been stuck in a stage too long.
 ##
 ## Per-stage timeouts: a 400 MB download and an auth reply differ by three orders of magnitude.
 func _sweep_timeouts() -> void:
-	for session in sessions():
-		# A bot sends no packets and finishes no handshake, so every timeout here would
-		# fire on one. The host that adopted it decides when it leaves.
-		if session.local:
-			continue
+	_sweep_sessions()
 
-		var limit := 0.0
 
-		match session.state:
-			GSClientSession.State.CONNECTING, GSClientSession.State.AUTHENTICATING:
-				limit = config.auth_timeout_sec
-				if (
-					session.state == GSClientSession.State.AUTHENTICATING
-					and not session.credentials_seen
-					and session.challenges_sent <= CHALLENGE_RETRIES
-					and session.time_in_state() >= CHALLENGE_RETRY_SEC * session.challenges_sent
-				):
-					_resend_challenge(session)
-			GSClientSession.State.PROFILE:
-				limit = config.profile_timeout_sec
-			GSClientSession.State.DOWNLOADING:
-				limit = config.download_timeout_sec
-			GSClientSession.State.LOADING:
-				# Done first and waiting on slower downloads: the sync's own timeout governs.
-				if _awaits_swap(session):
-					continue
-				limit = config.load_timeout_sec
-			GSClientSession.State.SPAWNED:
-				# Spawned clients are judged on silence, not on time in state, except one that announced it
-				# was about to go silent (a hidden browser tab runs no frames). The grace is the server's
-				# number, clamped on arrival, never the client's.
-				if session.idle_seconds() > silence_budget(session):
-					kick(
-						session,
-						"Timed out in the background"
-						if session.backgrounded
-						else "Timed out"
-					)
-				continue
-			_:
-				continue
-
-		if limit > 0.0 and session.time_in_state() > limit:
-			GSLog.info(
-				CHANNEL,
-				"timed out during join",
-				{
-					"user": session.label(),
-					"state": session.state_name(),
-					"seconds": int(session.time_in_state()),
-					# Who a player stuck in PROFILE was waiting on; empty otherwise.
-					"held_by": ", ".join(session.profile_holds),
-				}
-			)
-			# PROFILE is a noun, not something a player is doing; the others read as a
-			# sentence already ("Timed out while downloading").
-			var stage := (
-				"setting up a profile"
-				if session.state == GSClientSession.State.PROFILE
-				else session.state_name().to_lower()
-			)
-			kick(session, " ".join(["Timed out while", stage]))
+func _join_timeout(session: GSClientSession) -> void:
+	GSLog.info(
+		CHANNEL,
+		"timed out during join",
+		{
+			"user": session.label(),
+			"state": session.state_name(),
+			"seconds": int(session.time_in_state()),
+			# Who a player stuck in PROFILE was waiting on; empty otherwise.
+			"held_by": ", ".join(session.profile_holds),
+		}
+	)
+	# PROFILE is a noun, not something a player is doing; the others read as a
+	# sentence already ("Timed out while downloading").
+	var stage := (
+		"setting up a profile"
+		if session.state == GSClientSession.State.PROFILE
+		else session.state_name().to_lower()
+	)
+	kick(session, " ".join(["Timed out while", stage]))
 
 
 func _register_cvars() -> void:

@@ -1,5 +1,5 @@
 @tool
-extends Node
+extends GSSimServerFrameNode
 
 ## The signals, enums, settings and state of [GSServer], kept apart so each file stays readable.
 

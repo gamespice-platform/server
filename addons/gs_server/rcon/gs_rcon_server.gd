@@ -1,6 +1,6 @@
 @tool
 class_name GSRconServer
-extends Node
+extends GSSimServerFrameNode
 
 ## Remote console speaking the classic RCON protocol (and WebSocket for browser panels).
 ## A remote shell: no password means no listener, constant-time compare, per-address lockout,
@@ -10,7 +10,6 @@ const CHANNEL := "rcon"
 const SERVICE := &"gs_rcon_server"
 
 ## gs-sim looks at the sockets every frame and calls the methods below only when one has something to do.
-static var _per_frame: Object = ClassDB.instantiate(&"GSSimServerFrame") if ClassDB.class_exists(&"GSSimServerFrame") else null
 
 ## RCON packet types.
 const TYPE_RESPONSE := 0
@@ -139,12 +138,6 @@ func _start() -> GSResult:
 func is_listening() -> bool:
 	return _tcp != null
 
-
-
-# native-twin: GSSimServerFrame.rcon
-func _process(_delta: float) -> void:
-	if not Engine.is_editor_hint():
-		_per_frame.rcon(self)
 
 
 ## Logs a refusal as a WARN the first time per window for [param address], and counts the

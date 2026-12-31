@@ -1,5 +1,5 @@
 @tool
-extends Node
+extends GSSimServerFrameNode
 
 ## Registry half of [GSConsole]: cvars, commands, sources, typed accessors, the suggestion helper.
 
@@ -9,7 +9,6 @@ const CHANNEL := "console"
 const SERVICE := &"gs_console"
 
 ## gs-sim drains the buffer, [member commands_per_frame] statements a frame.
-static var _per_frame: Object = ClassDB.instantiate(&"GSSimServerFrame") if ClassDB.class_exists(&"GSSimServerFrame") else null
 
 ## Emitted for every command executed, after permission checks pass.
 signal command_executed(ctx: GSCmdContext)

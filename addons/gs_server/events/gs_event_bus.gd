@@ -1,6 +1,6 @@
 @tool
 class_name GSEventBus
-extends Node
+extends GSSimServerFrameNode
 
 ## Named game events with pre-hooks that can veto and post-hooks that observe.
 ## Pre-hooks can cancel, which a Godot signal cannot: a module can block a chat message or a kick
@@ -9,7 +9,6 @@ extends Node
 const CHANNEL := "events"
 const SERVICE := &"gs_event_bus"
 
-static var _per_frame: Object = ClassDB.instantiate(&"GSSimServerFrame") if ClassDB.class_exists(&"GSSimServerFrame") else null
 
 ## Emitted after every event, cancelled or not, for logging and relays.
 signal event_fired(event: GSEvent)
@@ -47,11 +46,6 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	GSRegistry.unregister_instance(SERVICE, self)
-
-
-# native-twin: GSSimServerFrame.events
-func _process(_delta: float) -> void:
-	_per_frame.events(self)
 
 
 ## Events GameSpice Server itself fires. Declared so `event_list` documents them.

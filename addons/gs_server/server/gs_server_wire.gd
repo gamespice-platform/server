@@ -93,11 +93,7 @@ func _on_scoreboard_want(peer_id: int, payload: Dictionary) -> void:
 
 
 func _send_scoreboards() -> void:
-	# One seq per interval, so every viewer's pages come from one cached build.
-	_scoreboard_seq += 1
-	for session in playing_sessions():
-		if session.wants_scoreboard and not session.local:
-			_send_scoreboard(session, false)
+	_broadcast_boards()
 
 
 ## Numbers every scoreboard sent, so a client can tell an old one from a new one.
@@ -133,60 +129,13 @@ func _send_scoreboard_pages(session: GSClientSession) -> void:
 ## (a single row bigger than that still gets a page of its own). Built once per [param seq] and
 ## shared by every viewer; only page 0's `you` differs.
 func scoreboard_pages(for_session: GSClientSession, seq: int) -> Array[Dictionary]:
-	var budget := clampi(console.get_int("sv_scoreboard_page_bytes", SCOREBOARD_PAGE_BYTES), 256, SCOREBOARD_PAGE_MAX)
-	var count := playing_sessions().size()
-	var max_rows := scoreboard_max_rows()
-	if max_rows > 0 and count > max_rows:
-		return _build_scoreboard_pages(for_session, seq, budget)
-	var key := [seq, budget, count]
-	if _sb_cache_key != key:
-		_sb_cache_key = key
-		_sb_cache = _build_scoreboard_pages(null, seq, budget)
-	var out: Array[Dictionary] = []
-	for page in _sb_cache:
-		out.append(page)
-	if for_session != null and not out.is_empty():
-		var first := out[0].duplicate()
-		first["you"] = for_session.userid
-		out[0] = first
-	return out
+	return _board_pages(for_session, seq)
 
 
 var _sb_cache_key: Array = []
 var _sb_cache: Array[Dictionary] = []
 ## Names this server run, so a client can tell a restarted server's seq 1 from a stale one.
 var _sb_epoch: int = 0
-
-
-func _build_scoreboard_pages(for_session: GSClientSession, seq: int, budget: int) -> Array[Dictionary]:
-	if _sb_epoch == 0:
-		_sb_epoch = maxi(1, randi())
-	var snap := scoreboard_snapshot(for_session, false)
-	var rows: Array = snap["players"]
-	var head := snap.duplicate()
-	head.erase("players")
-	# Budget the SERIALIZED page: skeleton (keys, ints, and page 0's header) plus its rows. Page 0
-	# may hold no rows when the header alone fills it; the client takes the header from page 0 either way.
-	var skeleton := {"v": SCOREBOARD_WIRE_VERSION, "ep": _sb_epoch, "seq": seq, "page": 9999, "pages": 9999, "players": []}
-	var rest := budget - var_to_bytes(skeleton).size()
-	var room := rest - var_to_bytes(head).size()
-	var chunks: Array = [[]]
-	for row in rows:
-		var n := var_to_bytes(row).size()
-		var cur: Array = chunks[-1]
-		if room - n < 0 and (not cur.is_empty() or chunks.size() == 1):
-			chunks.append([])
-			room = rest
-			cur = chunks[-1]
-		cur.append(row)
-		room -= n
-	var out: Array[Dictionary] = []
-	for i in chunks.size():
-		var page := {"v": SCOREBOARD_WIRE_VERSION, "ep": _sb_epoch, "seq": seq, "page": i, "pages": chunks.size(), "players": chunks[i]}
-		if i == 0:
-			page.merge(head)
-		out.append(page)
-	return out
 
 
 ## Where [method player_key]'s salt is kept. A server's own file: the salt is what stops a
@@ -235,70 +184,7 @@ func _key_salt() -> String:
 ## columns) and whatever [member scoreboard_extra] returns. Sent unreliable, only to a client
 ## holding its board open; the server has numbers (everyone's ping, join time) a client does not.
 func scoreboard_snapshot(for_session: GSClientSession = null, trim: bool = true) -> Dictionary:
-	var players: Array = []
-	var own_index := -1
-	var own_min := {}
-	# Past the cap the recipient still gets their own row: cap-1 others, then them.
-	var max_rows := scoreboard_max_rows()
-	var playing := playing_sessions().size()
-	var skip_others := max_rows > 0 and playing > max_rows
-	var others_left := max_rows - 1
-	if skip_others:
-		_warn_scoreboard_cut("sv_scoreboard_max_rows", {"players": playing, "max_rows": max_rows})
-	for session in playing_sessions():
-		var is_own: bool = for_session != null and session == for_session
-		if skip_others and not is_own:
-			if others_left <= 0:
-				continue
-			others_left -= 1
-		var row := {
-			"id": session.userid,
-			"name": session.display_name,
-			"score": session.score,
-			"ping": session.ping_ms,
-			"seconds": session.connected_seconds(),
-			"bot": session.local,
-			"admin": session.is_admin(),
-			# Who a client's personal block list (GameSpice Chat's `sm`) keys a player by, and
-			# which voice frames are theirs. See [method player_key].
-			"key": player_key(session),
-			"peer": session.peer_id,
-		}
-		# The account behind the row, for a click on it (profile, friend, report). Absent for a bot and a guest.
-		if not session.local and session.is_account():
-			row["user_id"] = session.uid()
-		if scoreboard_fields.is_valid():
-			var more: Variant = scoreboard_fields.call(session)
-			if more is Dictionary:
-				row.merge(more as Dictionary, true)
-		if is_own:
-			# Tracked by position, since scoreboard_fields may overwrite "id".
-			own_index = players.size()
-			own_min = {"id": session.userid, "name": session.display_name, "score": session.score}
-		players.append(row)
-	if trim:
-		players = _fit_scoreboard(players, own_index, own_min)
-
-	var current := games.current() if games != null else null
-	var out := {
-		"server": {
-			"name": config.hostname,
-			"game": current.display_name if current != null else "",
-			"map": games.reported_map() if games != null else "",
-			"players": player_count(),
-			"max": config.max_players,
-			"tickrate": config.tickrate,
-		},
-		"you": for_session.userid if for_session != null else 0,
-		"players": players,
-	}
-	if scoreboard_extra.is_valid():
-		var extra: Variant = scoreboard_extra.call()
-		if extra is Dictionary:
-			for key in (extra as Dictionary):
-				if not out.has(key):
-					out[key] = (extra as Dictionary)[key]
-	return out
+	return _board_snapshot(for_session, trim)
 
 
 ## Unreliable ENet fragments anything over the MTU and one lost fragment drops the whole board, so
@@ -310,45 +196,6 @@ const SCOREBOARD_PAGE_BYTES := 1100
 
 ## Hard ceiling of a page: the 1392 B datagram less the envelope.
 const SCOREBOARD_PAGE_MAX := 1300
-
-
-## Trims [param rows] to [constant SCOREBOARD_MAX_BYTES], lowest score first, keeping the
-## recipient's own row at [param own_index] (cut to [param own_min] if it alone is too big).
-func _fit_scoreboard(rows: Array, own_index: int, own_min: Dictionary) -> Array:
-	var sizes: Array[int] = []
-	var total := 0
-	for row in rows:
-		var n := var_to_bytes(row).size()
-		sizes.append(n)
-		total += n
-	var max_bytes := console.get_int("sv_scoreboard_max_bytes", SCOREBOARD_MAX_BYTES)
-	if max_bytes <= 0 or total <= max_bytes:
-		return rows
-	if own_index >= 0 and sizes[own_index] > max_bytes and not own_min.is_empty():
-		rows = rows.duplicate()
-		rows[own_index] = own_min
-		sizes[own_index] = var_to_bytes(own_min).size()
-	var order: Array = range(rows.size())
-	order.sort_custom(func(a: int, b: int) -> bool:
-		if (a == own_index) != (b == own_index):
-			return a == own_index
-		return int(rows[a].get("score", 0)) > int(rows[b].get("score", 0)))
-	var keep := {}
-	var used := 0
-	for i in order:
-		if i != own_index and used + sizes[i] > max_bytes:
-			continue
-		keep[i] = true
-		used += sizes[i]
-	var out: Array = []
-	for i in rows.size():
-		if keep.has(i):
-			out.append(rows[i])
-	_warn_scoreboard_cut("sv_scoreboard_max_bytes", {
-		"rows": rows.size(), "sent": out.size(), "bytes": total, "max_bytes": max_bytes,
-		"own_kept": own_index >= 0 and keep.has(own_index),
-	})
-	return out
 
 
 ## [code]sv_scoreboard_max_rows[/code]; 0 = unlimited.

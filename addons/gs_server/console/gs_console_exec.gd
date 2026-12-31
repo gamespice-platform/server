@@ -252,12 +252,6 @@ func _run_cvar(c: GSConVar, ctx: GSCmdContext) -> GSResult:
 	return res
 
 
-# native-twin: GSSimServerFrame.console
-func _process(_delta: float) -> void:
-	if not Engine.is_editor_hint():
-		_per_frame.console(self)
-
-
 func pending_commands() -> int:
 	return _buffer.size()
 

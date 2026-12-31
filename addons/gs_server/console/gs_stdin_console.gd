@@ -1,5 +1,5 @@
 class_name GSStdinConsole
-extends Node
+extends GSSimServerFrameNode
 
 ## Runs what an operator types into the server's own terminal, as the CONSOLE source. The
 ## engine only offers a blocking read, run as the engine's own call, never a GDScript loop
@@ -40,7 +40,6 @@ var _tap_partial := ""
 var _tap_clock := 0.0
 
 ## gs-sim watches the reader: [method _read_tap] ten times a second, [method _collect] when a read is done.
-static var _per_frame: Object = ClassDB.instantiate(&"GSSimServerFrame") if ClassDB.class_exists(&"GSSimServerFrame") else null
 
 
 ## Starts reading, or explains why it will not.
@@ -112,11 +111,6 @@ static func should_read(kind: int, pipes: bool) -> bool:
 		OS.STD_HANDLE_PIPE, OS.STD_HANDLE_UNKNOWN:
 			return pipes
 	return false
-
-
-# native-twin: GSSimServerFrame.stdin
-func _process(delta: float) -> void:
-	_per_frame.stdin(self, delta)
 
 
 ## Runs what the finished read brought and starts the next one.
