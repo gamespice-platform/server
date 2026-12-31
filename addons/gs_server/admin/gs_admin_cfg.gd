@@ -1,7 +1,7 @@
 class_name GSAdminCfg
 extends RefCounted
 
-## Reads `groups.yml` and `permissions.yml` from `cfg/addons/gs_server/`, the operator's `cfg/server/addons/gs_server/` over it.
+## Reads `groups.yml` and `permissions.yml` from `cfg/addon/gs_server/`, the operator's `cfg/server/addon/gs_server/` over it.
 ## A flat `legacy_dir/<file>` is still read (one WARN) while no new copy exists, until [constant GSCfgLegacy.REMOVE_AFTER].
 
 const CFG_ADDON := "gs-server"
