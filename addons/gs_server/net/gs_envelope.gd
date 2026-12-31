@@ -140,38 +140,6 @@ func register_core() -> void:
 		register(kind, Callable(), false)
 
 
-func knows(kind: StringName) -> bool:
-	return _kinds.has(kind)
-
-
-func is_required(kind: StringName) -> bool:
-	return _kinds.has(kind) and bool(_kinds[kind]["required"])
-
-
-## Every kind this end knows, sorted.
-func kinds() -> PackedStringArray:
-	var out := PackedStringArray()
-	for k in _kinds.keys():
-		out.append(String(k))
-	out.sort()
-	return out
-
-
-## The kinds a peer must know to play with this end, sorted.
-func required_kinds() -> PackedStringArray:
-	var out := PackedStringArray()
-	for k in _kinds.keys():
-		if bool(_kinds[k]["required"]):
-			out.append(String(k))
-	out.sort()
-	return out
-
-
-## What this end tells the other: every kind it knows, and which it requires.
-func advert() -> Dictionary:
-	return {"kinds": Array(kinds()), "required": Array(required_kinds())}
-
-
 
 ## Takes a peer's [method advert] and says whether the two ends can play, in both directions.
 ## A malformed advert is refused as one: this is off the wire, before the peer has authenticated.

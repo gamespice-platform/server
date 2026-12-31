@@ -3,73 +3,10 @@ extends "res://addons/gs_server/server/gs_server_state.gd"
 
 ## Session queries, tick rate, hibernation and the status reports of [GSServer].
 
-func session_of(peer_id: int) -> GSClientSession:
-	return _sessions.get(peer_id)
-
-
-func session_by_userid(userid: int) -> GSClientSession:
-	var peer_id: Variant = _by_userid.get(userid)
-	if peer_id == null:
-		return null
-	return _sessions.get(int(peer_id))
-
-
-func sessions() -> Array[GSClientSession]:
-	var out: Array[GSClientSession] = []
-	for peer_id in _sessions:
-		out.append(_sessions[peer_id])
-	return out
-
-
-func playing_sessions() -> Array[GSClientSession]:
-	var out: Array[GSClientSession] = []
-	for session in sessions():
-		if session.is_playing():
-			out.append(session)
-	return out
-
-
-func player_count() -> int:
-	return playing_sessions().size()
-
-
-## Every active session connected from [param address]; what an address ban acts on.
-func sessions_from(address: String) -> Array[GSClientSession]:
-	var out: Array[GSClientSession] = []
-	var host := GSBanManager.normalise_address(address)
-
-	if host == "":
-		return out
-
-	for session in sessions():
-		if session.is_active() and GSBanManager.normalise_address(session.address) == host:
-			out.append(session)
-
-	return out
-
+var _empty_sessions: Array[GSClientSession] = []
 
 ## The address of every session currently holding a slot, duplicates included.
 ##
-## Duplicates are the point: this is what [GSAddressGuard] counts.
-func addresses_in_use() -> PackedStringArray:
-	var out := PackedStringArray()
-	for session in sessions():
-		if session.is_active():
-			out.append(session.address)
-	return out
-
-
-## The rate the server plays at -- [code]sv_tickrate[/code] as last applied, not the
-## engine's, which reads [member GSServerConfig.hibernate_tickrate] while it hibernates.
-func tickrate() -> int:
-	return config.tickrate
-
-
-## A [code]sv_tickrate[/code] set while running and not yet applied, or -1.
-func pending_tickrate() -> int:
-	return _pending_tickrate
-
-
 ## Applies a pending [code]sv_tickrate[/code]. Returns whether the rate changed.
 ## Called at a boundary the GAME chooses (its map change), because changing the step under a
 ## moving player splits a run across two rates; a game change applies it regardless.

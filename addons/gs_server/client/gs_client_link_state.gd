@@ -277,13 +277,6 @@ func _make_envelope() -> GSEnvelope:
 	return GSEnvelope.new()
 
 
-func _set_phase(new_phase: Phase, text: String) -> void:
-	if phase == new_phase:
-		return
-	phase = new_phase
-	phase_changed.emit(new_phase, text)
-
-
 func _fail(error: GSError) -> GSResult:
 	last_error = error
 	_set_phase(Phase.FAILED, error.message)
@@ -291,14 +284,6 @@ func _fail(error: GSError) -> GSResult:
 		CHANNEL, error.message, {"code": error.code, "detail": error.detail}
 	)
 	return GSResult.failure(error)
-
-
-func is_connected_to_server() -> bool:
-	return _connected
-
-
-func is_playing() -> bool:
-	return phase == Phase.PLAYING
 
 
 static func phase_name(p: Phase) -> String:

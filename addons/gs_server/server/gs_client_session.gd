@@ -1,5 +1,5 @@
 class_name GSClientSession
-extends RefCounted
+extends GSSimServerSession
 
 ## One connected client and its signon: CONNECTING, AUTHENTICATING, PROFILE, DOWNLOADING,
 ## LOADING, SPAWNED, or REJECTED / DISCONNECTED from any stage. Stages fail and time out
@@ -238,113 +238,13 @@ static func _can_transition(from: State, to: State) -> bool:
 	return false
 
 
-func state_name() -> String:
-	return State.keys()[state]
-
-
-## Seconds spent in the current state, for timeout sweeps and `status`.
-func time_in_state() -> float:
-	return float(Time.get_ticks_msec() - _state_entered_ms) / 1000.0
-
-
-func is_active() -> bool:
-	return state != State.DISCONNECTED and state != State.REJECTED
-
-
-func is_playing() -> bool:
-	return state == State.SPAWNED
-
-
-func is_authenticated() -> bool:
-	if identity == null:
-		return false
-	if identity.has_method("is_valid") and not identity.call("is_valid"):
-		return false
-	return true
-
-
-## Whether this is an authenticated, non-guest account (a guest can return as another guest).
-func is_account() -> bool:
-	if not is_authenticated():
-		return false
-	if identity.has_method("get") and identity.get("is_guest") != null:
-		return not bool(identity.get("is_guest"))
-	return true
-
-
 ## Stable account identifier, or [code]""[/code] when there is none.
 ##
-## The key bans, admin entries and audit records use. Never the display name.
-func uid() -> String:
-	if identity == null:
-		return ""
-	var value: Variant = identity.get("uid")
-	return str(value) if value != null else ""
-
-
-## The account name, or [code]""[/code]. Not [member display_name], which a guest picks;
-## reports and appeals name somebody by it. Never used for authorisation (that is [method uid]).
-func username() -> String:
-	if identity == null:
-		return ""
-	var value: Variant = identity.get("username")
-	return str(value) if value != null else ""
-
-
 func reject(reason: String) -> void:
 	reject_reason = reason
 	transition_to(State.REJECTED)
 
 
-func touch() -> void:
-	last_seen_ms = Time.get_ticks_msec()
-
-
-## Seconds since the last packet from this client.
-func idle_seconds() -> float:
-	return float(Time.get_ticks_msec() - last_seen_ms) / 1000.0
-
-
-func connected_seconds() -> int:
-	return int(Time.get_unix_time_from_system()) - connected_at
-
-
-
-## Whether a mute or gag is in force, clearing it if expired. Checked lazily on read, where it matters.
-func is_silenced() -> bool:
-	if not (muted or gagged):
-		return false
-
-	if mute_expires_at > 0 and int(Time.get_unix_time_from_system()) >= mute_expires_at:
-		muted = false
-		gagged = false
-		mute_expires_at = 0
-		return false
-
-	return true
-
-
-func silence(voice: bool, text: bool, duration_sec: int = 0) -> void:
-	muted = voice
-	gagged = text
-	mute_expires_at = 0
-	if duration_sec > 0:
-		mute_expires_at = int(Time.get_unix_time_from_system()) + duration_sec
-
-
-func unsilence() -> void:
-	muted = false
-	gagged = false
-	mute_expires_at = 0
-
-
-
-func has_permission(flag: String) -> bool:
-	return GSAdminFlags.granted(permissions, flag)
-
-
-func is_admin() -> bool:
-	return not permissions.is_empty()
 
 
 ## Builds a [GSCmdContext] for a command this client is running.
@@ -366,14 +266,6 @@ func make_context(
 	ctx.reply_sink = reply_sink
 	return ctx
 
-
-
-## Short label for logs: userid (what an admin types), name (what players see), uid (who it was).
-func label() -> String:
-	var account := uid()
-	if account != "":
-		return "#%d %s <%s>" % [userid, display_name, account]
-	return "#%d %s" % [userid, display_name]
 
 
 ## A `status`-style line.
