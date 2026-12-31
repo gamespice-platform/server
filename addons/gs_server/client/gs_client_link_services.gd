@@ -80,13 +80,6 @@ func _log_cvar_limits(skipped: PackedStringArray) -> void:
 		{"skipped": skipped.size(), "first": Array(skipped.slice(0, 8))})
 
 
-## Sends a chat message, or a chat command when it starts with a prefix.
-func send_chat(text: String, team_only: bool = false) -> void:
-	if not _connected or _chat == null:
-		return
-	_chat.send(text, team_only)
-
-
 ## Creates the child that mirrors the server's chat node.
 ## Named to match [GSServer]'s [code]chat_ref[/code] default, because the name is the routing.
 func _ensure_chat() -> void:
@@ -99,18 +92,8 @@ func _ensure_chat() -> void:
 	add_child(_chat)
 
 
-## The server's HUD line, countdown or cue. See [signal notice_received].
-## Decoded through [method GSNotice.from_wire], which defaults and bounds every field, since a server one build off may send an unknown shape;
-## a payload that decodes to nothing is dropped here rather than handed to a HUD.
-func _on_notice(_peer_id: int, payload: Dictionary) -> void:
-	var notice := GSNotice.from_wire(payload)
-
-	if notice.is_empty():
-		return
-
-	last_notice = notice
+func _log_notice(notice: GSNotice) -> void:
 	GSLog.debug(CHANNEL, "notice", notice.describe())
-	notice_received.emit(notice)
 
 
 ## The server explaining why it is about to close the connection.

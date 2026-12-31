@@ -132,57 +132,18 @@ func hook_count(name: String) -> int:
 
 ## Fires an event and returns it, so the caller can check [member GSEvent.cancelled].
 ##
-## Pre-hooks run first and may cancel; post-hooks run only if it was not cancelled.
-func fire(name: String, data: Dictionary = {}) -> GSEvent:
-	var event := GSEvent.new(name, data)
-
-	_fired_this_frame += 1
-	_total_fired += 1
-
-	if max_events_per_frame > 0 and _fired_this_frame > max_events_per_frame:
-		dropped_events += 1
-		_flood_unreported += 1
-		var now_ms := Time.get_ticks_msec()
-		if _flood_warned_ms < 0 or now_ms - _flood_warned_ms >= 10000:
-			_flood_warned_ms = now_ms
-			GSLog.error(
-				CHANNEL,
-				"event flood: events dropped past max_events_per_frame (a hook firing the event it handles?)",
-				{"event": name, "this_frame": _fired_this_frame, "max_events_per_frame": max_events_per_frame,
-					"dropped_since_last_error": _flood_unreported, "dropped_total": dropped_events}
-			)
-			_flood_unreported = 0
-		return event
-
-	if trace_events:
+func _log_event(name: String, reason: String) -> void:
+	if reason == "trace":
 		GSLog.trace(CHANNEL, "fire", {"event": name})
-
-	for hook in (_pre_hooks.get(name, []) as Array):
-		if not (hook as Callable).is_valid():
-			continue
-
-		(hook as Callable).call(event)
-
-		if event.cancelled:
-			GSLog.debug(
-				CHANNEL,
-				"event cancelled",
-				{"event": name, "reason": event.cancel_reason}
-			)
-			event_fired.emit(event)
-			return event
-
-	for hook in (_post_hooks.get(name, []) as Array):
-		if (hook as Callable).is_valid():
-			(hook as Callable).call(event)
-
-	event_fired.emit(event)
-	return event
-
-
-## Fires an event whose result nobody checks; a cancellable event fired with this is a bug.
-func notify(name: String, data: Dictionary = {}) -> void:
-	fire(name, data)
+	elif reason == "flood":
+		GSLog.error(
+			CHANNEL,
+			"event flood: events dropped past max_events_per_frame (a hook firing the event it handles?)",
+			{"event": name, "this_frame": _fired_this_frame, "max_events_per_frame": max_events_per_frame,
+				"dropped_since_last_error": _flood_unreported, "dropped_total": dropped_events}
+		)
+	else:
+		GSLog.debug(CHANNEL, "event cancelled", {"event": name, "reason": reason})
 
 
 func total_fired() -> int:

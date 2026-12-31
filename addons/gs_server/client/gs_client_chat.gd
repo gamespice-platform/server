@@ -1,5 +1,5 @@
 class_name GSClientChat
-extends Node
+extends GSSimServerClientChat
 
 ## The client's half of chat: a node named `Chat` under [GSClientLink].
 ## Chat is two envelope kinds (`chat.submit` up, `chat.line` down), so the node declares no RPC.
@@ -12,11 +12,3 @@ extends Node
 var link: Node = null  # a GSClientLink, held as Node so this file and the link do not keep each other's parsers alive
 
 
-## Sends a chat message to the server. False when it was not sent -- not connected, or a
-## server that does not take chat.
-func send(text: String, team_only: bool = false) -> bool:
-	if link == null:
-		return false
-	return link.send_kind(
-		GSEnvelope.CHAT_SUBMIT, {"text": text, "team": team_only}, GSEnvelope.Lane.EVENT
-	)

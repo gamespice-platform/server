@@ -26,39 +26,18 @@ func _watch_replicated_cvars() -> void:
 		console.cvar_registered.connect(_on_replicated_cvar_registered)
 
 
-## Sends [param session] every replicated cvar. False when it was not sent (no peer, or a
-## client that does not know the kind).
-func _send_replicated_cvars(session: GSClientSession) -> bool:
-	if console == null or session == null:
-		return false
-	return send_kind(session.peer_id, GSEnvelope.CVARS, {
-		"values": console.replicated_values(),
-		"full": true,
+func _log_replication(name: String, value: String, sent: int) -> void:
+	GSLog.debug(CHANNEL, "replicated cvar sent", {"cvar": name, "value": value, "clients": sent})
+
+
+func _log_notice(notice: GSNotice, sent: int) -> void:
+	GSLog.debug(CHANNEL, "notice", {
+		"cue": String(notice.cue),
+		"topic": String(notice.topic),
+		"seconds": notice.seconds,
+		"text": notice.text,
+		"recipients": sent,
 	})
-
-
-func _on_replicated_cvar_changed(c: GSConVar, _old_value: String) -> void:
-	_broadcast_replicated_cvar(c)
-
-
-func _on_replicated_cvar_registered(c: GSConVar) -> void:
-	_broadcast_replicated_cvar(c)
-
-
-func _broadcast_replicated_cvar(c: GSConVar) -> void:
-	if not GSConsole.is_replicated(c):
-		return
-
-	var payload := {"values": {c.name: c.get_string()}, "full": false}
-	var sent := 0
-
-	for session in sessions():
-		if session.state != GSClientSession.State.LOADING and not session.is_playing():
-			continue
-		if send_kind(session.peer_id, GSEnvelope.CVARS, payload):
-			sent += 1
-
-	GSLog.debug(CHANNEL, "replicated cvar sent", {"cvar": c.name, "value": c.get_string(), "clients": sent})
 
 
 func _send_scoreboards() -> void:
@@ -180,63 +159,6 @@ func silence_budget(session: GSClientSession) -> float:
 func broadcast_message(text: String) -> void:
 	if chat != null:
 		chat.broadcast_system(text)
-
-
-## Puts a [GSNotice] on every playing client's HUD. Returns how many it reached.
-## Playing clients only, like [method broadcast_message]; a host resends a still-true line from
-## [signal client_spawned] for late joiners.
-func broadcast_notice(notice: GSNotice) -> int:
-	if notice == null or notice.is_empty():
-		return 0
-
-	var payload := notice.to_wire()
-	var sent := 0
-
-	for session in playing_sessions():
-		if _put_notice(session, payload):
-			sent += 1
-
-	GSLog.debug(CHANNEL, "notice", {
-		"cue": String(notice.cue),
-		"topic": String(notice.topic),
-		"seconds": notice.seconds,
-		"text": notice.text,
-		"recipients": sent,
-	})
-
-	notice_sent.emit(notice, sent)
-	return sent
-
-
-## Puts a [GSNotice] on one client's HUD. False when it could not be sent.
-func send_notice(session: GSClientSession, notice: GSNotice) -> bool:
-	if notice == null or notice.is_empty() or session == null or not session.is_playing():
-		return false
-
-	var ok := _put_notice(session, notice.to_wire())
-
-	if ok:
-		notice_sent.emit(notice, 1)
-
-	return ok
-
-
-## Sends the payload if the peer list still has this session, and says whether it did. The peer
-## list is asked, not the session state: an rpc_id to a departed peer prints an engine error
-## each time. An adopted session has no peer.
-func _put_notice(session: GSClientSession, payload: Dictionary) -> bool:
-	if session == null or session.local or not session.is_active():
-		return false
-
-	if multiplayer == null or multiplayer.multiplayer_peer == null:
-		return false
-
-	if session.peer_id <= 0 or not Array(multiplayer.get_peers()).has(session.peer_id):
-		return false
-
-	# False for a client that does not know notices -- an older one. Not an error: it
-	# keeps its game and loses the HUD line.
-	return send_kind(session.peer_id, GSEnvelope.NOTICE, payload, GSEnvelope.Lane.EVENT)
 
 
 ## Sends a message to clients holding a permission flag; decided server-side (admin chat).

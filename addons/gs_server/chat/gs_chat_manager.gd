@@ -1,6 +1,6 @@
 @tool
 class_name GSChatManager
-extends Node
+extends GSSimServerChat
 
 ## Chat, and the chat-trigger path into the console: routing, flood control, length limits,
 ## mutes, and turning [code]!kick someone[/code] into a command with the speaker's own flags.
@@ -66,90 +66,12 @@ func _exit_tree() -> void:
 
 
 
-## Handles a chat message from a client. Cheap structural checks first, then rate limiting,
-## mute, the command path, the cancellable event hook, then broadcast: reject before working.
-func handle_message(
-	session: GSClientSession,
-	raw: String,
-	team_only: bool = false
-) -> GSResult:
-	if session == null or not session.is_playing():
-		return GSResult.fail(
-			GSError.CODE_STATE, "You are not in the game yet."
-		)
-
-	var text: String = sanitise(raw, server.config.chat_max_length)
-
-	if text == "":
-		return GSResult.fail(GSError.CODE_INVALID, "Empty message.")
-
-	if not _limiter.allow(session.userid):
-		GSLog.debug(
-			CHANNEL, "chat rate limited", {"user": session.label()}
-		)
-		send_system_to(session, "You are sending messages too quickly.")
-		message_blocked.emit(session, "rate limited")
-		return GSResult.fail(
-			GSError.CODE_RATE_LIMITED, "Sending too quickly."
-		)
-
-	# A chat command is checked before the mute, so a muted player can still use
-	# their own admin commands. Muting is about speech, not about tooling.
-	var prefix := _command_prefix(text)
-	if prefix != "":
-		return _handle_command(session, text.substr(prefix.length()))
-
-	if session.is_silenced():
-		send_system_to(session, "You are muted.")
-		message_blocked.emit(session, "muted")
-		return GSResult.fail(GSError.CODE_FORBIDDEN, "You are muted.")
-
-	if server.events != null:
-		var event: GSEvent = server.events.fire("player_chat", {
-			"userid": session.userid,
-			"name": session.display_name,
-			"text": text,
-			"team_only": team_only,
-			"session": session,
-		})
-
-		if event.cancelled:
-			message_blocked.emit(session, event.cancel_reason)
-			return GSResult.fail(
-				GSError.CODE_FORBIDDEN,
-				event.cancel_reason if event.cancel_reason != "" else "Message blocked."
-			)
-
-		# A pre-hook may rewrite the text — that is how a word filter works without
-		# having to reject the whole message.
-		text = sanitise(
-			event.get_string("text", text), server.config.chat_max_length
-		)
-		if text == "":
-			return GSResult.fail(GSError.CODE_INVALID, "Empty message.")
-
-	_broadcast_chat(session, text, team_only)
-
-	GSLog.info(
-		CHANNEL,
-		"chat",
-		{
-			"user": session.label(),
-			"team": team_only,
-			"text": text,
-		}
-	)
-
-	message_sent.emit(session, text, team_only)
-	return GSResult.success(text)
+func _log_chat(message: String, fields: Dictionary) -> void:
+	GSLog.info(CHANNEL, message, fields)
 
 
-## Which configured prefix a message starts with, or [code]""[/code].
-func _command_prefix(text: String) -> String:
-	for prefix in server.config.chat_command_prefixes:
-		if prefix != "" and text.begins_with(prefix):
-			return prefix
-	return ""
+func _log_throttle(session: GSClientSession) -> void:
+	GSLog.debug(CHANNEL, "chat rate limited", {"user": session.label()})
 
 
 ## Runs a chat command with the speaker's permissions.
@@ -209,37 +131,6 @@ func _handle_command(
 
 
 
-func _broadcast_chat(
-	session: GSClientSession,
-	text: String,
-	team_only: bool
-) -> void:
-	var payload := {
-		"kind": "team" if team_only else "all",
-		"userid": session.userid,
-		"name": session.display_name,
-		"text": text,
-		"admin": session.is_admin(),
-	}
-
-	for other in server.playing_sessions():
-		if team_only and not _same_team(session, other):
-			continue
-		if not _can_reach(other):
-			continue
-		server.send_kind(other.peer_id, GSEnvelope.CHAT_LINE, payload, GSEnvelope.Lane.EVENT)
-
-
-## Whether two sessions are on the same team, from a [code]team[/code] key in session data.
-## Without one everyone is on one team, so team chat never silently reaches nobody.
-func _same_team(a: GSClientSession, b: GSClientSession) -> bool:
-	var team_a: Variant = a.data.get("team")
-	var team_b: Variant = b.data.get("team")
-	if team_a == null or team_b == null:
-		return true
-	return team_a == team_b
-
-
 
 ## Whether chat is also carried somewhere off this server. `() -> bool`, a callable because
 ## GameSpice Server cannot name GameSpice Chat's relay. Unset means no.
@@ -276,163 +167,10 @@ func is_relayed() -> bool:
 	return answer is bool and answer
 
 
-## Tells one joining client what is carrying chat, before the join announcement so it has
-## the answer before any line to draw. Called by [GSServer] as a session starts playing.
-func greet(session: GSClientSession) -> void:
-	if not _can_reach(session):
-		return
-
-	server.send_kind(session.peer_id, GSEnvelope.CHAT_LINE, chat_state(), GSEnvelope.Lane.EVENT)
-
-
-## Tells everybody, for a relay that came up or went down mid-match.
-func announce_state() -> void:
-	if server == null:
-		return
-
-	var payload := chat_state()
-
-	for session in server.playing_sessions():
-		if _can_reach(session):
-			server.send_kind(session.peer_id, GSEnvelope.CHAT_LINE, payload, GSEnvelope.Lane.EVENT)
-
-	GSLog.info(CHANNEL, "chat state", payload)
-
-
-## Sends a system message to everyone playing.
-func broadcast_system(text: String) -> void:
-	var payload := {
-		"kind": "system",
-		"name": system_prefix,
-		"text": text,
-	}
-
-	for session in server.playing_sessions():
-		if _can_reach(session):
-			server.send_kind(session.peer_id, GSEnvelope.CHAT_LINE, payload, GSEnvelope.Lane.EVENT)
-
-	GSLog.info(CHANNEL, "system message", {"text": text})
-
-
-## Whether a line to this session can be put on the wire. `is_active()` is not enough: between
-## a player leaving and the server noticing, `rpc_id` prints an engine error per reply line.
-## The host's own id is not in `get_peers()`; `rpc_id` to oneself is refused anyway.
-func _can_reach(session: GSClientSession) -> bool:
-	if session == null or not session.is_active():
-		return false
-	var mp := multiplayer
-	if mp == null or mp.multiplayer_peer == null:
-		return false
-	return session.peer_id > 0 and Array(mp.get_peers()).has(session.peer_id)
-
-
-## Sends a system message to one client.
-func send_system_to(session: GSClientSession, text: String) -> void:
-	if not _can_reach(session):
-		return
-
-	server.send_kind(session.peer_id, GSEnvelope.CHAT_LINE, {
-		"kind": "system",
-		"name": system_prefix,
-		"text": text,
-	}, GSEnvelope.Lane.EVENT)
-
-
-## Sends admin chat to everyone holding [constant GSAdminFlags.CHAT], filtered server-side:
-## asking clients to hide messages is not a control.
-func broadcast_admin(from: String, text: String) -> void:
-	var payload := {
-		"kind": "admin",
-		"name": "%s %s" % [admin_prefix, from],
-		"text": text,
-	}
-
-	var recipients := 0
-	for session in server.playing_sessions():
-		if session.has_permission(GSAdminFlags.CHAT) and _can_reach(session):
-			server.send_kind(session.peer_id, GSEnvelope.CHAT_LINE, payload, GSEnvelope.Lane.EVENT)
-			recipients += 1
-
-	GSLog.info(
-		CHANNEL,
-		"admin chat",
-		{"from": from, "text": text, "recipients": recipients}
-	)
-
-
-## Announces an administrative action, if the config allows: visible moderation deters.
-func announce_action(text: String) -> void:
-	if not server.config.announce_admin_actions:
-		return
-	broadcast_system(text)
-
-
-func announce_join(session: GSClientSession) -> void:
-	if not announce_joins:
-		return
-	broadcast_system("%s joined the game." % session.display_name)
-
-
-func announce_leave(session: GSClientSession) -> void:
-	if not announce_joins:
-		return
-	broadcast_system("%s left the game." % session.display_name)
-
-
 # No RPCs here: a line in arrives as the envelope's `chat.submit` kind, a line out goes as
 # `chat.line` through [method GSServer.send_kind]. RPCs here would be a second surface
 # a client had to match exactly; see [GSEnvelope].
 
-
-
-## Cleans untrusted chat text: strips controls and invisibles ([method is_refused]), collapses
-## whitespace, truncates; does NOT escape BBCode (a [RichTextLabel] caller does). Shared with
-## [GSNotice]. Linear: stops reading one character past the limit.
-static func sanitise(raw: String, max_length: int) -> String:
-	var out := PackedStringArray()
-	var last_space := true   # so a leading space is dropped, which is strip_edges' left half
-
-	for i in range(raw.length()):
-		var code := raw.unicode_at(i)
-
-		# Tab and newline become spaces rather than being dropped, so words on
-		# either side do not run together.
-		if code == 9 or code == 10 or code == 13:
-			code = 32
-
-		if is_refused(code):
-			continue
-
-		if code == 32:
-			if last_space:
-				continue
-			last_space = true
-			out.append(" ")
-		else:
-			last_space = false
-			out.append(raw[i])
-
-		# One past the limit: whatever comes next cannot change the first max_length.
-		if max_length > 0 and out.size() > max_length:
-			break
-
-	if max_length > 0 and out.size() > max_length:
-		# Cut rather than stripped. A space at the cut is followed by something that is
-		# not one — collapsing guarantees it — so strip-then-cut would have kept it too.
-		out.resize(max_length)
-	elif not out.is_empty() and out[out.size() - 1] == " ":
-		out.resize(out.size() - 1)
-
-	return "".join(out)
-
-
-## Whether [method sanitise] drops [param code]: controls, DEL, and [constant INVISIBLE].
-## Keep equal to GameSpice Chat's [code]GSChatFilter[/code]; a character one passes is a spoof
-## route. Copied because GameSpice Server names no other addon.
-static func is_refused(code: int) -> bool:
-	if code < 32 or code == 127 or (code >= 0x80 and code <= 0x9F):
-		return true
-	return code in INVISIBLE
 
 
 func describe() -> Dictionary:
