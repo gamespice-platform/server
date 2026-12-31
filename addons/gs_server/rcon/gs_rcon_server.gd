@@ -140,26 +140,6 @@ func is_listening() -> bool:
 
 
 
-## Logs a refusal as a WARN the first time per window for [param address], and counts the
-## rest to be reported with the next one.
-func _log_refusal(address: String, what: String) -> void:
-	# Both tables are bounded by the addresses refused inside the window: the limiter drops
-	# a refilled bucket on its own sweep, and the counts of an address it dropped go too.
-	for known: String in _refusals_quiet.keys():
-		if not _refusal_log.is_tracked(known):
-			_refusals_quiet.erase(known)
-	if _refusal_log.allow(address):
-		var quiet := int(_refusals_quiet.get(address, 0))
-		_refusals_quiet.erase(address)
-		var fields := {"from": address}
-		if quiet > 0:
-			fields["also_refused"] = quiet
-		GSLog.warn(CHANNEL, what, fields)
-	else:
-		_refusals_quiet[address] = int(_refusals_quiet.get(address, 0)) + 1
-
-
-
 func _rcon_log(level: String, message: String, fields: Dictionary) -> void:
 	if level == "warn":
 		GSLog.warn(CHANNEL, message, fields)
@@ -279,70 +259,10 @@ func _execute(
 	_send_response(client, packet_id, "\n".join(lines))
 
 
-## Sends a response, split into packets at line boundaries if long, so a client that does
-## not concatenate still gets whole lines.
-func _send_response(
-	client: Dictionary,
-	packet_id: int,
-	text: String
-) -> void:
-	# Bytes, not characters: the limit is on the encoded packet, and a CJK character is up to
-	# four bytes, so 2400 characters can overrun sv_rcon_max_packet_bytes and be rejected by clients.
-	var limit := response_limit_bytes()
-	if limit <= 0 or text.to_utf8_buffer().size() <= limit:
-		_send_packet(client, packet_id, TYPE_RESPONSE, text)
-		return
-
-	var chunk := ""
-	var chunk_bytes := 0
-
-	for line in text.split("\n"):
-		# A single line can be longer than one packet on its own, in which case
-		# there is no line boundary to split at and it is cut by bytes instead.
-		for piece in _split_to_byte_limit(line + "\n", limit):
-			var piece_bytes := piece.to_utf8_buffer().size()
-			# Only flush a chunk that has something in it. Flushing an empty one
-			# put a stray zero-length packet on the wire ahead of every over-long
-			# line.
-			if chunk_bytes > 0 and chunk_bytes + piece_bytes > limit:
-				_send_packet(client, packet_id, TYPE_RESPONSE, chunk)
-				chunk = ""
-				chunk_bytes = 0
-			chunk += piece
-			chunk_bytes += piece_bytes
-
-	if chunk != "":
-		_send_packet(client, packet_id, TYPE_RESPONSE, chunk)
-
-
 ## Cuts [param text] into pieces of at most [param limit] encoded bytes, never splitting a
 ## character. Only reached by a line with no newline to break at. [param limit] 0 = no cut.
 static func _split_to_byte_limit(text: String, limit: int = MAX_RESPONSE_BYTES) -> PackedStringArray:
-	var out := PackedStringArray()
-
-	if limit <= 0 or text.to_utf8_buffer().size() <= limit:
-		out.append(text)
-		return out
-
-	var piece := ""
-	var piece_bytes := 0
-
-	for i in text.length():
-		var character := text[i]
-		var character_bytes := character.to_utf8_buffer().size()
-		if piece_bytes > 0 and piece_bytes + character_bytes > limit:
-			out.append(piece)
-			piece = ""
-			piece_bytes = 0
-		piece += character
-		piece_bytes += character_bytes
-
-	if piece != "":
-		out.append(piece)
-
-	return out
-
-
+	return GSSimServerFrameNode._cut_to_bytes(text, limit)
 
 
 ## The IPv4-mapped IPv6 prefix. A dual-stack listener reports an IPv4 client as

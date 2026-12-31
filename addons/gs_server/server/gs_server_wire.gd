@@ -7,7 +7,7 @@ extends "res://addons/gs_server/server/gs_server_runtime.gd"
 ## A game or module adds a kind here, never an [code]@rpc[/code]: a seventh RPC moves the signon
 ## revision and locks out every older client.
 var envelope: GSEnvelope = _make_envelope()
-## [method _warn_scoreboard_cut] rate limit, per cvar: last warning (msec) and cuts since.
+## Rate limit of the "scoreboard left players out" warning (gs-sim), per cvar: last warning (msec) and cuts since.
 var _sb_cut_warned_ms: Dictionary = {}
 var _sb_cut_skipped: Dictionary = {}
 
@@ -76,35 +76,7 @@ var _player_key_salt: String = ""
 ## elsewhere. A digest salted with a per-server secret, not the uid (which would let anyone follow
 ## a person between servers). Empty without an identity (a bot): the client matches by name.
 func player_key(session: GSClientSession) -> String:
-	if session == null or session.local:
-		return ""
-	var uid := session.uid()
-	if uid == "":
-		return ""
-	return GSHash.sha256_text("%s|%s" % [_key_salt(), uid]).substr(0, 20)
-
-
-func _key_salt() -> String:
-	if _player_key_salt != "":
-		return _player_key_salt
-	if FileAccess.file_exists(player_key_salt_path):
-		var read := FileAccess.get_file_as_string(player_key_salt_path).strip_edges()
-		if read.length() >= 16:
-			_player_key_salt = read
-			return _player_key_salt
-	_player_key_salt = GSHash.random_hex(16)
-	var _made := DirAccess.make_dir_recursive_absolute(player_key_salt_path.get_base_dir())
-	var file := FileAccess.open(player_key_salt_path, FileAccess.WRITE)
-	if file == null:
-		# Kept for this process: keys stay stable until a restart, which only costs a
-		# client's mutes falling back to matching by name.
-		GSLog.warn(CHANNEL, "could not keep the player key salt; keys change on restart", {
-			"path": player_key_salt_path, "error": error_string(FileAccess.get_open_error()),
-		})
-		return _player_key_salt
-	file.store_string(_player_key_salt)
-	file.close()
-	return _player_key_salt
+	return _board_key(session)
 
 
 ## What a held scoreboard shows: `server`, `you`, `players` (plus [member scoreboard_fields]
@@ -127,32 +99,13 @@ const SCOREBOARD_PAGE_MAX := 1300
 
 ## [code]sv_scoreboard_max_rows[/code]; 0 = unlimited.
 func scoreboard_max_rows() -> int:
-	return console.get_int("sv_scoreboard_max_rows", SCOREBOARD_MAX_ROWS) if console != null else SCOREBOARD_MAX_ROWS
-
-
-## A board that left players out says so, at most every 10 s per cvar (it is built twice a second).
-func _warn_scoreboard_cut(cvar_name: String, detail: Dictionary) -> void:
-	var now_ms := Time.get_ticks_msec()
-	var last: int = _sb_cut_warned_ms.get(cvar_name, -1)
-	var skipped: int = _sb_cut_skipped.get(cvar_name, 0)
-	if last >= 0 and now_ms - last < 10000:
-		_sb_cut_skipped[cvar_name] = skipped + 1
-		return
-	_sb_cut_warned_ms[cvar_name] = now_ms
-	_sb_cut_skipped[cvar_name] = 0
-	detail["cut_since_last_warning"] = skipped
-	GSLog.warn(CHANNEL, "scoreboard left players out; raise %s (0 = unlimited)" % cvar_name, detail)
+	return _board_max_rows()
 
 
 ## How long this session may say nothing before it is dropped: `sv_timeout`, or longer after a
 ## granted background announcement ([method set_session_background]).
 func silence_budget(session: GSClientSession) -> float:
-	var budget := _cv_timeout.get_float() if _cv_timeout != null else 0.0
-	if session != null and session.backgrounded:
-		budget = maxf(budget, session.background_grace_sec)
-	return budget
-
-
+	return _silence_sec(session)
 
 
 ## Sends a system message to every playing client.
