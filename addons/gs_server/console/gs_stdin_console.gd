@@ -113,33 +113,6 @@ static func should_read(kind: int, pipes: bool) -> bool:
 	return false
 
 
-## Runs what the finished read brought and starts the next one.
-func _collect() -> void:
-	var chunk: String = _thread.wait_to_finish()
-	_thread = null
-
-	if chunk == "":
-		_empty_reads += 1
-		# The reader stops at end of input -- a piped script that ran out, or a terminal
-		# that was closed. Said once, so `./server < commands.txt` does not look hung.
-		if _empty_reads >= EOF_EMPTY_READS:
-			set_process(false)
-			GSLog.info(CHANNEL, "end of input; console input is off")
-			return
-	else:
-		_empty_reads = 0
-		for line in chunk.split("\n", false):
-			_run(line)
-
-	# [b]No next read once the server is down.[/b] `quit` ran on the line just collected;
-	# a read started now would block until exit and leave a thread the engine warns about.
-	if _stop or (server != null and server.state == server.State.STOPPED):
-		set_process(false)
-		return
-
-	_start_read()
-
-
 ## Starts one blocking read on its own thread. See the class comment for why the thread
 ## runs the engine's method and not one of ours.
 func _start_read() -> bool:
@@ -181,34 +154,6 @@ func _start_tap() -> bool:
 	_tap_offset = 0
 	_tap_partial = ""
 	return true
-
-
-## Runs the lines the helper wrote since the last look.
-func _read_tap() -> void:
-	var alive := OS.is_process_running(_tap_pid)
-	var f := FileAccess.open(_tap_path, FileAccess.READ)
-	var got := ""
-	if f != null:
-		var size := f.get_length()
-		if size > _tap_offset:
-			f.seek(_tap_offset)
-			got = f.get_buffer(size - _tap_offset).get_string_from_utf8()
-			_tap_offset = size
-		f.close()
-
-	if got != "":
-		_tap_partial += got
-		var lines := _tap_partial.split("\n")
-		_tap_partial = lines[lines.size() - 1]
-		lines.remove_at(lines.size() - 1)
-		for line in lines:
-			if line.strip_edges() != "":
-				_run(line)
-		return
-
-	if not alive:
-		set_process(false)
-		GSLog.info(CHANNEL, "end of input; console input is off")
 
 
 func _run(line: String) -> void:

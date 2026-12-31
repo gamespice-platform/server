@@ -11,28 +11,6 @@ func _sweep_timeouts() -> void:
 	_sweep_sessions()
 
 
-func _join_timeout(session: GSClientSession) -> void:
-	GSLog.info(
-		CHANNEL,
-		"timed out during join",
-		{
-			"user": session.label(),
-			"state": session.state_name(),
-			"seconds": int(session.time_in_state()),
-			# Who a player stuck in PROFILE was waiting on; empty otherwise.
-			"held_by": ", ".join(session.profile_holds),
-		}
-	)
-	# PROFILE is a noun, not something a player is doing; the others read as a
-	# sentence already ("Timed out while downloading").
-	var stage := (
-		"setting up a profile"
-		if session.state == GSClientSession.State.PROFILE
-		else session.state_name().to_lower()
-	)
-	kick(session, " ".join(["Timed out while", stage]))
-
-
 func _register_cvars() -> void:
 	console.cheats_cvar = console.cvar(
 		"sv_cheats",
