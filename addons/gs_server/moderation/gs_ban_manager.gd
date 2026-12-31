@@ -1,6 +1,6 @@
 @tool
 class_name GSBanManager
-extends Node
+extends GSSimServerFrameNode
 
 ## Bans by account (precise, but a guest returns as another guest) and by address (catches
 ## households and shared NATs, defeated by a router reboot), with durations and an audit trail.
@@ -59,109 +59,6 @@ func _exit_tree() -> void:
 	if _dirty:
 		save_bans()
 	GSRegistry.unregister_instance(SERVICE, self)
-
-
-
-static func uid_key(uid: String) -> String:
-	return "uid:%s" % uid
-
-
-static func ip_key(address: String) -> String:
-	return "ip:%s" % normalise_address(address)
-
-
-## Key of the guests-only address ban a banned account leaves behind.
-static func guest_ip_key(address: String) -> String:
-	return "gip:%s" % normalise_address(address)
-
-
-## Strips a port and normalises an address, so a ban on [code]1.2.3.4[/code] matches
-## [code]1.2.3.4:51234[/code] in any IPv6 form.
-static func normalise_address(address: String) -> String:
-	var parts := GSTransport.normalise_address(address, 0)
-	var host := str(parts["host"])
-	return host if host != "" else address
-
-
-
-## Whether an account is banned. Returns the ban when it is.
-func check_uid(uid: String) -> GSResult:
-	if uid == "":
-		return GSResult.success(null)
-	return _check(uid_key(uid))
-
-
-## Whether an address is banned.
-func check_address(address: String) -> GSResult:
-	if address == "":
-		return GSResult.success(null)
-	return _check(ip_key(address))
-
-
-## Checks both for a session that has just authenticated. A failure carries a player-facing
-## message, including when a temporary ban lifts.
-func check_session(session: GSClientSession) -> GSResult:
-	var by_address := check_address(session.address)
-	if not by_address.ok:
-		return by_address
-
-	var by_uid := check_uid(session.uid())
-	if not by_uid.ok:
-		return by_uid
-
-	# A guest is a new identity every device id, so a banned account would walk back in as one.
-	if not session.is_account() and session.address != "":
-		return _check(guest_ip_key(session.address))
-
-	return GSResult.success(null)
-
-
-## Whether guests from [param address] are already refused by a banned account's guest ban.
-func guests_refused_at(address: String) -> bool:
-	return not _check(guest_ip_key(address)).ok
-
-
-func _check(key: String) -> GSResult:
-	if not _bans.has(key):
-		return GSResult.success(null)
-
-	var ban: Dictionary = _bans[key]
-	var expires := int(ban.get("expires_at", 0))
-
-	if expires > 0 and int(Time.get_unix_time_from_system()) >= expires:
-		# Expired. Dropped on read so it cannot block anyone even if the sweep has
-		# not run.
-		_bans.erase(key)
-		_dirty = true
-		return GSResult.success(null)
-
-	var err := GSError.make(
-		GSError.CODE_FORBIDDEN,
-		_player_message(ban),
-		"ban %s, reason: %s" % [key, str(ban.get("reason", ""))]
-	)
-	err.context = ban
-
-	return GSResult.failure(err)
-
-
-## The message shown to the banned player, with the remaining time for a temporary ban: one
-## who does not know how long it lasts keeps reconnecting.
-func _player_message(ban: Dictionary) -> String:
-	var reason := str(ban.get("reason", ""))
-	var expires := int(ban.get("expires_at", 0))
-
-	if expires <= 0:
-		if reason != "":
-			return "You are banned from this server: %s" % reason
-		return "You are banned from this server."
-
-	var remaining := expires - int(Time.get_unix_time_from_system())
-	var window := format_duration(maxi(0, remaining))
-
-	if reason != "":
-		return "You are banned for %s: %s" % [window, reason]
-	return "You are banned for %s." % window
 
 
 
@@ -509,18 +406,6 @@ func search(query: String) -> Array:
 
 
 ## A duration in a form an operator reads without counting zeroes.
-static func format_duration(seconds: int) -> String:
-	if seconds <= 0:
-		return "permanent"
-	if seconds < 60:
-		return "%ds" % seconds
-	if seconds < 3600:
-		return "%dm" % (seconds / 60)
-	if seconds < 86400:
-		return "%dh" % (seconds / 3600)
-	return "%dd" % (seconds / 86400)
-
-
 ## Parses a duration like [code]30m[/code], [code]2h[/code], [code]7d[/code]. A bare number is
 ## minutes; [code]0[/code] and [code]perm[/code] are permanent.
 static func parse_duration(text: String) -> int:

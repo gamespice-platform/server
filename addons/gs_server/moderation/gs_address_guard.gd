@@ -1,6 +1,6 @@
 @tool
 class_name GSAddressGuard
-extends RefCounted
+extends GSSimAddressGuard
 
 ## How many clients one address may have connected at the same time.
 ## Neither a ban nor a rate limit stops one machine holding many slots; this does. It is told the addresses
@@ -27,61 +27,6 @@ var refused: int = 0
 
 func _init(p_limit: int = 0) -> void:
 	limit = p_limit
-
-
-## Whether [param address] is never limited.
-func is_exempt(address: String) -> bool:
-	var host := GSBanManager.normalise_address(address)
-
-	if host == "" or host == UNKNOWN:
-		# An address the transport could not report must not be limited: every such client would share one bucket.
-		return true
-
-	if ALWAYS_EXEMPT.has(host):
-		return true
-
-	for entry in exempt_addresses:
-		if GSBanManager.normalise_address(entry) == host:
-			return true
-
-	return false
-
-
-## How many of [param in_use] are the same address as [param address] ([param in_use] includes duplicates).
-func count_for(address: String, in_use: PackedStringArray) -> int:
-	var host := GSBanManager.normalise_address(address)
-	if host == "":
-		return 0
-
-	var total := 0
-	for entry in in_use:
-		if GSBanManager.normalise_address(entry) == host:
-			total += 1
-
-	return total
-
-
-## Whether one more connection from [param address] may be accepted.
-## A failure carries a player-facing message so the peer is rejected with a reason; a silent drop makes it reconnect at once.
-func check(address: String, in_use: PackedStringArray) -> GSResult:
-	if limit <= 0:
-		return GSResult.success(0)
-
-	if is_exempt(address):
-		return GSResult.success(0)
-
-	var current := count_for(address, in_use)
-
-	if current < limit:
-		return GSResult.success(current)
-
-	refused += 1
-
-	return GSResult.fail(
-		GSError.CODE_FORBIDDEN,
-		"Too many connections from your address (%d allowed)." % limit,
-		"%s already has %d" % [GSBanManager.normalise_address(address), current]
-	)
 
 
 func describe() -> Dictionary:

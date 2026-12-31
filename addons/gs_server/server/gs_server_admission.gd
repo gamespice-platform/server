@@ -52,52 +52,6 @@ func _open_query_host() -> void:
 		)
 
 
-## Whether a peer at [param address] may connect at all, before a session exists: the ban list, an
-## optional external ban source and the per-address limit.
-## The identity half is [method check_identity_admission].
-func check_address_admission(address: String) -> GSResult:
-	if bans != null:
-		var banned := bans.check_address(address)
-		if not banned.ok:
-			return banned
-
-	var source := _ban_source()
-	if source != null:
-		var external: Variant = source.call("check_admission", "", address)
-		if external is GSResult and not (external as GSResult).ok:
-			return external
-
-	if address_guard != null:
-		var allowed := address_guard.check(address, addresses_in_use())
-		if not allowed.ok:
-			return allowed
-
-	return GSResult.success(null)
-
-
-## Whether an authenticated session may stay.
-##
-## Checks the account and the address: a client connected before a ban has passed only the address half.
-func check_identity_admission(session: GSClientSession) -> GSResult:
-	if session == null:
-		return GSResult.fail(GSError.CODE_INVALID, "No session.")
-
-	if bans != null:
-		var banned := bans.check_session(session)
-		if not banned.ok:
-			return banned
-
-	var source := _ban_source()
-	if source != null:
-		var external: Variant = source.call(
-			"check_admission", session.uid(), session.address
-		)
-		if external is GSResult and not (external as GSResult).ok:
-			return external
-
-	return GSResult.success(null)
-
-
 ## Refuses guests from the address a banned account just tried from: it may have been banned
 ## while offline, or have moved since, and would otherwise walk back in as a guest.
 func _ban_guests_behind(session: GSClientSession) -> void:
