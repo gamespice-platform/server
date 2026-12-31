@@ -55,31 +55,6 @@ func _make_envelope() -> GSEnvelope:
 	return env
 
 
-## Sends a kind to the server. False when it was not sent: not connected, or a server
-## that does not know the kind -- which is what an older server looks like, and is not an
-## error. See [GSEnvelope].
-func send_kind(
-	kind: StringName,
-	payload: Dictionary = {},
-	lane: GSEnvelope.Lane = GSEnvelope.Lane.CONTROL
-) -> bool:
-	if multiplayer == null or multiplayer.multiplayer_peer == null:
-		return false
-	if multiplayer.multiplayer_peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
-		return false
-	if not envelope.should_send(1, kind):
-		return false
-
-	match lane:
-		GSEnvelope.Lane.UNRELIABLE:
-			_gs_up_unreliable.rpc_id(1, String(kind), payload)
-		GSEnvelope.Lane.EVENT:
-			_gs_up_event.rpc_id(1, String(kind), payload)
-		_:
-			_gs_up.rpc_id(1, String(kind), payload)
-	return true
-
-
 ## The same six as [GSServer]'s, by name -- the names are the checksum. See the note
 ## there before adding one: the answer is a kind, never a seventh method.
 @rpc("authority", "reliable", "call_remote", CHANNEL_CONTROL)

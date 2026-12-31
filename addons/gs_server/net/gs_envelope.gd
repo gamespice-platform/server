@@ -1,6 +1,6 @@
 @tool
 class_name GSEnvelope
-extends RefCounted
+extends GSSimServerEnvelope
 
 ## The named kinds a [GSServer] and a [GSClientLink] say to each other, over six RPCs that do not change.
 ## The RPC surface is frozen because Godot checksums the @rpc set; a feature is a new kind, and each end
@@ -250,65 +250,7 @@ static func _names(raw: Variant) -> PackedStringArray:
 	return out
 
 
-## Whether a peer's advert has arrived.
-func knows_peer(peer_id: int) -> bool:
-	return _peers.has(peer_id)
-
-
-## Whether the peer knows a kind. True before its advert arrives, and always for the
-## bootstrap kinds -- those are how the adverts travel.
-func peer_knows(peer_id: int, kind: StringName) -> bool:
-	if BOOTSTRAP.has(kind) or not _peers.has(peer_id):
-		return true
-	return (_peers[peer_id]["kinds"] as Dictionary).has(String(kind))
-
-
-func forget(peer_id: int) -> void:
-	_peers.erase(peer_id)
-	for key in _noted.keys():
-		if String(key).begins_with("%d:" % peer_id):
-			_noted.erase(key)
-
-
-## Whether this send should go out. Counts and notes it when it should not.
-func should_send(peer_id: int, kind: StringName) -> bool:
-	if peer_knows(peer_id, kind):
-		return true
-	skipped_sends += 1
-	_note(peer_id, kind, "not sent: the peer does not know this kind")
-	return false
-
-
-## Hands an arrival to its handler. False when there was none, or it was malformed.
-## Nothing here trusts the arrival: a non-string kind or non-Dictionary payload is dropped, not passed on.
-func dispatch(peer_id: int, kind: Variant, payload: Variant) -> bool:
-	if not (kind is String or kind is StringName):
-		dropped_arrivals += 1
-		return false
-
-	var name := StringName(kind)
-	var entry: Dictionary = _kinds.get(name, {})
-	var handler: Callable = entry.get("handler", Callable())
-
-	if not handler.is_valid():
-		dropped_arrivals += 1
-		_note(peer_id, name, "dropped: nothing here handles this kind")
-		return false
-
-	if not (payload is Dictionary):
-		dropped_arrivals += 1
-		_note(peer_id, name, "dropped: the payload is not a dictionary")
-		return false
-
-	handler.call(peer_id, payload)
-	return true
-
-
-func _note(peer_id: int, kind: StringName, what: String) -> void:
-	var key := "%d:%s" % [peer_id, kind]
-	if _noted.has(key):
-		return
-	_noted[key] = true
+func _log_drop(peer_id: int, kind: StringName, what: String) -> void:
 	GSLog.debug(CHANNEL, what, {"peer": peer_id, "kind": String(kind)})
 
 

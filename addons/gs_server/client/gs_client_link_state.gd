@@ -1,5 +1,5 @@
 @tool
-extends Node
+extends GSSimServerClientLink
 
 ## State, signals and phase helpers of [GSClientLink].
 
@@ -263,13 +263,6 @@ var _sb_head: Dictionary = {}
 var _sb_epoch: int = 0
 
 
-func _reset_scoreboard_state() -> void:
-	_sb_pages.clear()
-	_sb_head.clear()
-	_sb_epoch = 0
-	scoreboard = {}
-
-
 ## Seconds a scoreboard page of the previous board may stand in for one that was lost.
 @export_range(0.5, 30.0, 0.5) var scoreboard_page_ttl_sec: float = 3.0
 
@@ -282,15 +275,6 @@ var _chat: GSClientChat = null
 ## Built by [GSClientLink], which owns the handlers.
 func _make_envelope() -> GSEnvelope:
 	return GSEnvelope.new()
-
-
-## Sends a kind to the server; implemented by [GSClientLink], which declares the RPCs it rides on.
-func send_kind(
-	_kind: StringName,
-	_payload: Dictionary = {},
-	_lane: GSEnvelope.Lane = GSEnvelope.Lane.CONTROL
-) -> bool:
-	return false
 
 
 func _set_phase(new_phase: Phase, text: String) -> void:

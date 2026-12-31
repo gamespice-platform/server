@@ -3,22 +3,6 @@ extends "res://addons/gs_server/server/gs_server_wire.gd"
 
 ## Chat submit, kicks and disconnects of [GSServer].
 
-## A client sending chat. Handled by [GSChatManager], which is where every rule about
-## chat lives; this only finds the session.
-func _on_chat_submit(peer_id: int, payload: Dictionary) -> void:
-	if chat == null:
-		return
-	var session: GSClientSession = _sessions.get(peer_id)
-	if session == null:
-		return
-	session.touch()
-	chat.handle_message(
-		session,
-		GSEnvelope.text(payload, "text"),
-		GSEnvelope.flag(payload, "team", false)
-	)
-
-
 ## Disconnects a client with a reason they will see.
 ##
 ## [param why] rides along so a version mismatch reads as that, not as a kick; see [method GSClientLink.last_error].

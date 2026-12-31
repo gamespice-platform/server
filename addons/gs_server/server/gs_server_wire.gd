@@ -17,18 +17,6 @@ func _make_envelope() -> GSEnvelope:
 	return GSEnvelope.new()
 
 
-## Sends a kind to one client. False when not sent: no peer, or a client that does not know the
-## kind, which is what an older client looks like. The only way GameSpice Server reaches a client;
-## see [GSEnvelope]. Implemented by [GSServer], which declares the RPCs it rides on.
-func send_kind(
-	_peer_id: int,
-	_kind: StringName,
-	_payload: Dictionary = {},
-	_lane: GSEnvelope.Lane = GSEnvelope.Lane.CONTROL
-) -> bool:
-	return false
-
-
 func _watch_replicated_cvars() -> void:
 	if console == null:
 		return
@@ -73,25 +61,6 @@ func _broadcast_replicated_cvar(c: GSConVar) -> void:
 	GSLog.debug(CHANNEL, "replicated cvar sent", {"cvar": c.name, "value": c.get_string(), "clients": sent})
 
 
-## A client's scoreboard opened or closed. Open is answered at once, then every
-## [member scoreboard_interval_sec] until it closes.
-func _on_scoreboard_want(peer_id: int, payload: Dictionary) -> void:
-	var session: GSClientSession = _sessions.get(peer_id)
-	if session == null:
-		return
-	# A client that reassembles pages says so; one that does not gets the single trimmed board.
-	if payload.has("paged"):
-		session.scoreboard_paged = GSEnvelope.flag(payload, "paged", false)
-	# `once`: one board now, held state untouched, so a client's periodic block-list roster
-	# request does not close a board the player holds open.
-	if GSEnvelope.flag(payload, "once", false):
-		_send_scoreboard(session)
-		return
-	session.wants_scoreboard = GSEnvelope.flag(payload, "open", false)
-	if session.wants_scoreboard:
-		_send_scoreboard(session)
-
-
 func _send_scoreboards() -> void:
 	_broadcast_boards()
 
@@ -100,29 +69,8 @@ func _send_scoreboards() -> void:
 var _scoreboard_seq: int = 0
 
 
-func _send_scoreboard(session: GSClientSession, bump: bool = true) -> void:
-	# `seq`: unreliable over ENet is unordered, so the client drops a board older than the one it
-	# holds.
-	if bump:
-		_scoreboard_seq += 1
-	if session.scoreboard_paged:
-		_send_scoreboard_pages(session)
-		return
-	var snap := scoreboard_snapshot(session)
-	snap["seq"] = _scoreboard_seq
-	var _sent := send_kind(session.peer_id, GSEnvelope.SCOREBOARD, snap, GSEnvelope.Lane.UNRELIABLE)
-
-
 ## Wire version of a paged board: `v`, `seq`, `page`, `pages`; page 0 also carries the header keys.
 const SCOREBOARD_WIRE_VERSION := 2
-
-
-## The board as pages that each fit one datagram, so no lost fragment can drop the whole board.
-## Pages are unreliable: the client keeps the last copy of a page that did not arrive.
-func _send_scoreboard_pages(session: GSClientSession) -> void:
-	var pages := scoreboard_pages(session, _scoreboard_seq)
-	for page in pages:
-		var _sent := send_kind(session.peer_id, GSEnvelope.SCOREBOARD, page, GSEnvelope.Lane.UNRELIABLE)
 
 
 ## [method scoreboard_snapshot] split into payloads of at most [code]sv_scoreboard_page_bytes[/code]
@@ -215,48 +163,6 @@ func _warn_scoreboard_cut(cvar_name: String, detail: Dictionary) -> void:
 	_sb_cut_skipped[cvar_name] = 0
 	detail["cut_since_last_warning"] = skipped
 	GSLog.warn(CHANNEL, "scoreboard left players out; raise %s (0 = unlimited)" % cvar_name, detail)
-
-
-## A client announcing that its page went into, or came back from, the background. Reliable,
-## because a lost announcement costs the player their slot. The requested grace is clamped to
-## [code]sv_background_grace[/code]; 0 asks for the maximum.
-func _on_visibility(peer_id: int, payload: Dictionary) -> void:
-	var session: GSClientSession = _sessions.get(peer_id)
-	if session == null:
-		return
-
-	session.touch()
-	set_session_background(
-		session,
-		not GSEnvelope.flag(payload, "visible", true),
-		GSEnvelope.number(payload, "grace", 0.0)
-	)
-
-
-## Records that a session has gone into, or come back from, the background.
-## Split from the RPC so the clamp is reachable without a peer. A server whose maximum is 0
-## grants nothing and leaves the session unflagged, so `status` shows no `B` for it.
-func set_session_background(
-	session: GSClientSession,
-	backgrounded: bool,
-	requested_grace_sec: float = 0.0
-) -> void:
-	if session == null:
-		return
-
-	var cap := (
-		_cv_background_grace.get_float() if _cv_background_grace != null else 0.0
-	)
-
-	if not backgrounded or cap <= 0.0:
-		session.backgrounded = false
-		session.background_grace_sec = 0.0
-		return
-
-	session.backgrounded = true
-	session.background_grace_sec = (
-		clampf(requested_grace_sec, 0.0, cap) if requested_grace_sec > 0.0 else cap
-	)
 
 
 ## How long this session may say nothing before it is dropped: `sv_timeout`, or longer after a

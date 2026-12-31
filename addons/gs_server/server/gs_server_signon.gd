@@ -643,46 +643,9 @@ func _on_loaded(peer_id: int, payload: Dictionary) -> void:
 	_wake_from_hibernation()
 
 
-## A client's keepalive and ping sample.
-func _on_heartbeat(peer_id: int, payload: Dictionary) -> void:
-	var client_time_ms := int(GSEnvelope.number(payload, "t", 0))
-	var session: GSClientSession = _sessions.get(peer_id)
-	if session == null:
-		return
-
-	session.touch()
-
-		# A heartbeat means the client's main loop is running, whatever it last announced. Self-correcting
-		# on purpose: the "I am back" announcement can be missed, and a session left flagged would keep
-		# a grace it no longer needs.
-	if session.backgrounded:
-		session.backgrounded = false
-		session.background_grace_sec = 0.0
-
-		# "sv" is the server's own frame for net_stat: frames a second, their deviation in ms and the
-		# tick rate. A new key in a Dictionary, so an older client or server is unaffected.
-	send_kind(peer_id, GSEnvelope.HEARTBEAT_ACK, {
-		"t": client_time_ms,
-		"sv": {
-			"fps": snappedf(1000.0 / _frame_ms, 0.1) if _frame_ms > 0.0 else 0.0,
-			"var_ms": snappedf(_frame_dev_ms, 0.01),
-			"tick": tickrate(),
-		},
-	}, GSEnvelope.Lane.UNRELIABLE)
+func _log_ping_refusal(peer_id: int, reported: int, max_ping: int) -> void:
+	GSLog.error(CHANNEL, "ping report refused: outside 0 to sv_max_ping_report", {
+		"peer": peer_id, "ms": reported, "sv_max_ping_report": max_ping})
 
 
-## A client reporting its measured round-trip time.
-func _on_ping(peer_id: int, payload: Dictionary) -> void:
-	var session: GSClientSession = _sessions.get(peer_id)
-	if session == null:
-		return
-	session.touch()
-	var reported := int(GSEnvelope.number(payload, "ms", 0))
-	var max_ping := console.get_int("sv_max_ping_report", MAX_PING_REPORT)
-	if reported < 0 or (max_ping > 0 and reported > max_ping):
-		if not session.ping_refusal_logged:
-			session.ping_refusal_logged = true
-			GSLog.error(CHANNEL, "ping report refused: outside 0 to sv_max_ping_report", {
-				"peer": peer_id, "ms": reported, "sv_max_ping_report": max_ping})
-		return
-	session.ping_ms = reported
+

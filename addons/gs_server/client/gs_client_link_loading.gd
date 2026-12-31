@@ -295,57 +295,6 @@ static func _free_ids(ids: Array) -> void:
 			node.queue_free()
 
 
-func _send_heartbeat() -> void:
-	if not _connected:
-		return
-	_ping_sent_ms = Time.get_ticks_msec()
-	_ping_sent_usec = Time.get_ticks_usec()
-	var meter := net_meter()
-	if meter != null:
-		meter.request_flush_stamp()
-	var unanswered := (
-		heartbeat_reliable_after_sec > 0.0
-		and _ping_sent_ms - _heartbeat_answered_ms > heartbeat_reliable_after_sec * 1000.0
-	)
-	send_kind(
-		GSEnvelope.HEARTBEAT,
-		{"t": _ping_sent_ms},
-		GSEnvelope.Lane.CONTROL if unanswered else GSEnvelope.Lane.UNRELIABLE
-	)
-
-	if _early_heartbeats > 0:
-		_early_heartbeats -= 1
-		if _early_heartbeats == 0:
-			_heartbeat.wait_time = heartbeat_interval_sec
-
-
-## The server's reply, which is how ping is measured.
-func _on_heartbeat_ack(_peer_id: int, payload: Dictionary) -> void:
-	# Round trip measured from our own timestamp echoed back, so no clock
-	# synchronisation is needed.
-	var sent_ms := int(GSEnvelope.number(payload, "t", -1))
-	if sent_ms < 0:
-		return
-	_heartbeat_answered_ms = Time.get_ticks_msec()
-	# Wall clock in microseconds from where the packet left (the transport flush), not the frame that queued it.
-	var meter := net_meter()
-	var now_usec := Time.get_ticks_usec()
-	var rtt := float(Time.get_ticks_msec() - sent_ms)
-	if sent_ms == _ping_sent_ms:
-		var from_usec := _ping_sent_usec
-		if meter != null and meter.flush_usec >= from_usec:
-			from_usec = meter.flush_usec
-		rtt = float(now_usec - from_usec) / 1000.0
-	_ping_ms = roundi(rtt)
-	send_kind(GSEnvelope.PING, {"ms": _ping_ms}, GSEnvelope.Lane.UNRELIABLE)
-
-	if meter != null:
-		meter.note_rtt(rtt)
-		var sv: Variant = payload.get("sv")
-		if sv is Dictionary:
-			meter.note_remote(sv)
-
-
 func ping_ms() -> int:
 	return _ping_ms
 

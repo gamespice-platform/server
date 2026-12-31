@@ -527,28 +527,6 @@ func _make_envelope() -> GSEnvelope:
 	return env
 
 
-## Contract in gs_server_wire.gd; the lanes are the three `_gs_down` RPCs below.
-func send_kind(
-	peer_id: int,
-	kind: StringName,
-	payload: Dictionary = {},
-	lane: GSEnvelope.Lane = GSEnvelope.Lane.CONTROL
-) -> bool:
-	if peer_id <= 0 or multiplayer == null or multiplayer.multiplayer_peer == null:
-		return false
-	if not envelope.should_send(peer_id, kind):
-		return false
-
-	match lane:
-		GSEnvelope.Lane.UNRELIABLE:
-			_gs_down_unreliable.rpc_id(peer_id, String(kind), payload)
-		GSEnvelope.Lane.EVENT:
-			_gs_down_event.rpc_id(peer_id, String(kind), payload)
-		_:
-			_gs_down.rpc_id(peer_id, String(kind), payload)
-	return true
-
-
 ## The six RPCs, and the only six this node will ever declare: three server to client
 ## (`_gs_down`), three client to server (`_gs_up`). Their names are what [GSSignon] hashes;
 ## a seventh breaks every shipped client, so add a kind to [member envelope] instead.
