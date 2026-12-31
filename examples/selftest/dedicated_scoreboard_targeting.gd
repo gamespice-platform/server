@@ -191,7 +191,7 @@ func _scoreboard_pages_reorder(me: GSClientSession, made: Array[GSClientSession]
 	var old_epoch: int = server._sb_epoch
 	server._sb_epoch = old_epoch + 1
 	got.clear()
-	for p in server._build_scoreboard_pages(null, 1, 1100):
+	for p in server.board_pages(null, 1, 1100):
 		link._on_scoreboard(1, p)
 	_check("a seq reset under a new epoch is accepted", not got.is_empty() and int(got[-1]["seq"]) == 1)
 	link._reset_scoreboard_state()

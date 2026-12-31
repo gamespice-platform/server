@@ -491,7 +491,7 @@ func _test_web_transport_limits() -> void:
 	var rows: Array = []
 	for i in server.SCOREBOARD_MAX_ROWS + 100:
 		rows.append({"id": i, "name": "player_%04d_with_a_long_display_name" % i, "score": i, "deaths": i, "ping": 40, "team": i % 4})
-	var board := var_to_bytes(server._fit_scoreboard(rows, -1, {}))
+	var board := var_to_bytes(server.fit_board(rows, -1, {}))
 	_check("a worst-case scoreboard is trimmed to its budget (%d B)" % board.size(), board.size() <= server.SCOREBOARD_MAX_BYTES)
 
 	var port := 47395
