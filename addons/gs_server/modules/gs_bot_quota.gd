@@ -1,5 +1,5 @@
 class_name GSBotQuota
-extends RefCounted
+extends GSSimBotQuota
 ## How many bots a game should be running, from how many people are playing.
 ## One rule for every game (cvars bot_quota, bot_quota_mode, bot_quota_empty); the game still owns how a bot is made.
 ## Every mode leaves room for people (`slots - humans`). Modes and usage: docs/design-notes.md.
@@ -50,47 +50,6 @@ static func _valid_mode(value: String) -> GSResult:
 	if MODE_NAMES.has(value.strip_edges().to_lower()):
 		return GSResult.success(value)
 	return GSResult.fail(GSError.CODE_INVALID, "bot_quota_mode is fill, fixed, per_player or off.")
-
-
-func mode() -> Mode:
-	if mode_cvar == null:
-		return Mode.FILL
-	return MODE_NAMES.get(mode_cvar.get_string().strip_edges().to_lower(), Mode.FILL)
-
-
-func quota() -> int:
-	return maxi(quota_cvar.get_int(), 0) if quota_cvar != null else 0
-
-
-## How many bots there should be with [param humans] people playing. [param slots] caps the
-## total; zero or negative means no cap (sv_maxplayers 0 is unlimited).
-func wanted(humans: int, slots: int = -1) -> int:
-	return compute(mode(), quota(), humans, slots, empty_cvar == null or empty_cvar.get_bool())
-
-
-## The rule itself, with no cvars, so a suite can hold every case.
-static func compute(m: Mode, n: int, humans: int, slots: int = -1, keep_when_empty: bool = true) -> int:
-	humans = maxi(humans, 0)
-
-	if humans == 0 and not keep_when_empty:
-		return 0
-
-	var want := 0
-
-	match m:
-		Mode.OFF:
-			want = 0
-		Mode.FILL:
-			want = n - humans
-		Mode.FIXED:
-			want = n
-		Mode.PER_PLAYER:
-			want = n * humans
-
-	if slots > 0:
-		want = mini(want, slots - humans)
-
-	return maxi(want, 0)
 
 
 func describe() -> Dictionary:

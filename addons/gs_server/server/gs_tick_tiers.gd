@@ -1,5 +1,5 @@
 class_name GSTickTiers
-extends RefCounted
+extends GSSimTickTiers
 
 ## A table mapping a player count to a tick rate, from one string: [code]players<=32:66,<=64:33,else:22[/code].
 ## Comma-separated tiers, first match wins; an empty string, a rate below [constant MIN_RATE] or anything that does not
@@ -62,15 +62,3 @@ static func _fail(table: GSTickTiers, why: String) -> GSTickTiers:
 	return table
 
 
-## True when the table names no rate (empty or unparsed): the plain [code]sv_tickrate[/code] stands.
-func is_off() -> bool:
-	return tiers.is_empty() and fallback == 0
-
-
-## The rate for [param players], or [param default_rate] when the table is off or no tier matches
-## (a table without an [code]else[/code] tier leaves the rest at the default).
-func rate_for(players: int, default_rate: int) -> int:
-	for tier in tiers:
-		if players <= int(tier[0]):
-			return int(tier[1])
-	return fallback if fallback != 0 else default_rate

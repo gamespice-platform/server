@@ -1,5 +1,5 @@
 @tool
-extends Node
+extends GSSimServerFrameNode
 
 ## State, signals and descriptor lookup of [GSGameManager].
 
@@ -157,21 +157,6 @@ func add_game(descriptor: GSGameDescriptor) -> GSResult:
 	return GSResult.success(descriptor)
 
 
-func current() -> GSGameDescriptor:
-	return _current
-
-
-func current_content_key() -> String:
-	return _current.content_key() if _current != null else ""
-
-
-## The content key of the game being changed to, while a change is in progress.
-## A client reports the new content before the swap, so admission compares against this key too;
-## without it every client was dropped on every content-bearing change.
-func pending_content_key() -> String:
-	return _pending.content_key() if _pending != null else ""
-
-
 ## The game being changed to, or null when no change is in progress.
 func pending() -> GSGameDescriptor:
 	return _pending
@@ -214,12 +199,6 @@ func set_current_map(map_id: String, groups: PackedStringArray = PackedStringArr
 ## What a listing should print as the map: the game's own map, else the game's display name.
 ##
 ## A game with no maps reads as a server "on" that game, and a display name beats a content id.
-func reported_map() -> String:
-	if _current_map != "":
-		return _current_map
-	return _current.display_name_or_id() if _current != null else ""
-
-
 func current_manifest_url() -> String:
 	return _current.manifest_url if _current != null else ""
 
@@ -227,10 +206,6 @@ func current_manifest_url() -> String:
 ## Whether the running game is delivered, and so whether a joining client must sync.
 ##
 ## Not "has a manifest_url"; see [method GSGameDescriptor.needs_delivered_content].
-func current_needs_content() -> bool:
-	return _current != null and _current.needs_delivered_content()
-
-
 ## The optional content groups the running game asks clients to fetch: the game's own, then the current map's.
 func current_content_groups() -> Array:
 	if _current == null:

@@ -1,6 +1,6 @@
 @tool
 class_name GSGameDescriptor
-extends Resource
+extends GSSimGameDescriptor
 
 ## One game (or map, or mode) the server can run. A [Resource] so an operator can
 ## configure it in the inspector and a module can build one; it only names content and a
@@ -142,33 +142,6 @@ static func split_key(key: String) -> PackedStringArray:
 ## Whether this game's files must be fetched and mounted before it can load. A relative scene
 ## path IS the statement; [member manifest_url] is only an override for content whose client
 ## has no base for it.
-func needs_delivered_content() -> bool:
-	if manifest_url != "":
-		return true
-	if scene != "" and not scene.contains("://"):
-		return true
-	return client_scene != "" and not client_scene.contains("://")
-
-
-## The content id the manifest uses.
-func effective_content_id() -> String:
-	return content_id if content_id != "" else game_id
-
-
-## Key identifying this exact content, matching GameSpice Cloud's: [code]id@version[/code], so a
-## client's reported content can be checked against the server's.
-func content_key() -> String:
-	# Never empty for a delivered game: the key is what a client reports back and what
-	# `GSClientLink._resolve_scene` splits to build the mount path, so an empty one would
-	# tell the client to download something with no name.
-	if not needs_delivered_content():
-		return ""
-	return "%s@%s" % [
-		effective_content_id(),
-		version if version != "" else "0.0.0",
-	]
-
-
 ## Absolute path of the scene the server loads. A relative path resolves under GameSpice Cloud's
 ## mount prefix, [code]res://gs_cloud/<content_id>/<version>/[/code].
 func resolve_scene_path() -> String:
@@ -200,10 +173,6 @@ func client_scene_or_scene() -> String:
 		return client_scene
 
 	return scene if needs_delivered_content() else ""
-
-
-func display_name_or_id() -> String:
-	return display_name if display_name != "" else game_id
 
 
 func describe() -> Dictionary:
