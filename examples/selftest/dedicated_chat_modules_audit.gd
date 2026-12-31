@@ -432,7 +432,7 @@ func _test_chat_commands() -> void:
 	# Without the flag it stops at the permission check. The refusal is the same one RCON
 	# gets, from the same line of the same function.
 	session.permissions = PackedStringArray()
-	var denied := chat.handle_message(session, "/rcon_status")
+	var denied: GSResult = chat.handle_message(session, "/rcon_status")
 	_check(
 		"the flag is what refuses, not the prefix",
 		not denied.ok and denied.code() == GSError.CODE_FORBIDDEN and ran.is_empty()
@@ -440,7 +440,7 @@ func _test_chat_commands() -> void:
 
 	# A command that refuses chat outright stays refused for somebody holding ROOT.
 	session.permissions = PackedStringArray([GSAdminFlags.ROOT])
-	var quit_res := chat.handle_message(session, "/quit")
+	var quit_res: GSResult = chat.handle_message(session, "/quit")
 	_check(
 		"and `no_chat()` refuses even root, because it is about the operation",
 		not quit_res.ok and ran.is_empty()
@@ -448,7 +448,7 @@ func _test_chat_commands() -> void:
 
 	# An ordinary sentence that happens to start with a slash must not be eaten silently
 	# and must not become a command either.
-	var typo := chat.handle_message(session, "/what is this")
+	var typo: GSResult = chat.handle_message(session, "/what is this")
 	_check("an unknown `/` line is refused rather than spoken", not typo.ok)
 	_check("and nothing ran", ran.is_empty())
 
