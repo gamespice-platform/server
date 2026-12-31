@@ -1,6 +1,6 @@
 @tool
 class_name GSModule
-extends Node
+extends GSSimGameModuleNode
 
 ## Base class for a server plugin: a [Node] with a lifecycle the host manages.
 ## Subclass it and override [method _module_load]; register through the helpers here, not directly, so
