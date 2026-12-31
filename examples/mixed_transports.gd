@@ -364,6 +364,7 @@ func _test_a_leaver_disturbs_nobody(browser: GSClientLink, desktop: GSClientLink
 
 ## What ENet's throttle does to a sender on a bad link.
 class LossyLink extends GSClientLink:
+	@warning_ignore("native_method_override")
 	func send_kind(
 		kind: StringName,
 		payload: Dictionary = {},
