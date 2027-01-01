@@ -317,6 +317,7 @@ func force_finish() -> GSResult:
 
 
 
+# hot-script: rules runs on an event: vote commands ask it. Per-tick work here: WRITE IT IN RUST.
 func is_active() -> bool:
 	return not _vote.is_empty()
 
