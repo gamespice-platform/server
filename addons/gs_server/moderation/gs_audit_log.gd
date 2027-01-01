@@ -106,6 +106,7 @@ func _open() -> GSResult:
 ## Records an action.
 ## [param action] is a short verb ([code]ban[/code], [code]kick[/code]), [param actor] a label including the account id,
 ## [param target] who or what it was done to.
+# hot-script: rules runs per typed command or moderation action. Per-tick work here: WRITE IT IN RUST.
 func record(
 	action: String,
 	actor: String,

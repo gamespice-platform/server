@@ -113,6 +113,7 @@ func register_cvar(cvar: GSConVar) -> GSConVar:
 
 
 ## Convenience: builds and registers a cvar in one call.
+# hot-script: rules runs per typed command or moderation action. Per-tick work here: WRITE IT IN RUST.
 func cvar(
 	name: String,
 	default_value: String,
@@ -144,6 +145,7 @@ func register_command(command: GSConCommand) -> GSConCommand:
 
 
 ## Convenience: builds and registers a command in one call.
+# hot-script: rules runs per typed command or moderation action. Per-tick work here: WRITE IT IN RUST.
 func command(
 	name: String,
 	handler: Callable,
@@ -158,6 +160,7 @@ func command(
 ## Registers everything a duck-typed command source claims, as ordinary commands. Not a second dispatch path:
 ## wrapping each name in a [GSConCommand] keeps permissions, the RCON and chat gates, audit, `cmdlist`, `help`, aliases and completion. Duck-typed because a mandatory addon may not name an optional addon's class (it would fail to parse).
 ## [param source] needs [code]names()[/code] and [code]execute(line)[/code]; [code]help_for(name)[/code] and [code]complete(partial, limit)[/code] are optional. Returns the names actually registered (collisions are refused), so read it.
+# hot-script: rules runs per typed command or moderation action. Per-tick work here: WRITE IT IN RUST.
 func add_source(
 	source: Object,
 	permission: String = "",

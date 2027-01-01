@@ -57,6 +57,7 @@ func _module_game_changed(_content_key: String) -> void:
 
 
 ## Registers a console command that is removed when this module unloads.
+# hot-script: rules runs on sign-on, a command, a notice or a log line. Per-tick work here: WRITE IT IN RUST.
 func add_command(
 	command_name: String,
 	handler: Callable,
@@ -73,6 +74,7 @@ func add_command(
 
 
 ## Registers a cvar that is removed when this module unloads.
+# hot-script: rules runs on sign-on, a command, a notice or a log line. Per-tick work here: WRITE IT IN RUST.
 func add_cvar(
 	cvar_name: String,
 	default_value: String,

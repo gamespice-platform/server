@@ -64,6 +64,7 @@ func _exit_tree() -> void:
 
 ## Bans an account. [param duration_sec] 0 is permanent; [param by] is the admin's label,
 ## recorded in the ban and the audit log.
+# hot-script: rules runs per typed command or moderation action. Per-tick work here: WRITE IT IN RUST.
 func ban_uid(
 	uid: String,
 	reason: String,
@@ -91,6 +92,7 @@ func ban_uid(
 
 
 ## Bans an address: catches everybody behind it, so prefer [method ban_uid] for accounts.
+# hot-script: rules runs per typed command or moderation action. Per-tick work here: WRITE IT IN RUST.
 func ban_address(
 	address: String,
 	reason: String,
@@ -126,6 +128,7 @@ func ban_address(
 
 ## Bans a connected session by account, falling back to address; the entry point for a `ban`
 ## command, and says which it did.
+# hot-script: rules runs per typed command or moderation action. Per-tick work here: WRITE IT IN RUST.
 func ban_session(
 	session: GSClientSession,
 	reason: String,
@@ -153,6 +156,7 @@ func ban_session(
 
 ## Refuses guests (not accounts) from the banned account's address, capped by
 ## [member GSServerConfig.guest_ban_max_sec] since a NAT shares the address with innocents.
+# hot-script: rules runs per typed command or moderation action. Per-tick work here: WRITE IT IN RUST.
 func ban_guests_at(
 	address: String, uid: String, reason: String, duration_sec: int, by: String, name: String
 ) -> void:

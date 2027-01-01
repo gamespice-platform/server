@@ -225,6 +225,7 @@ func _log_drop(peer_id: int, kind: StringName, what: String) -> void:
 
 ## What to tell a player, and what to log, when two ends' kinds cannot work together. Null when they can.
 ## Says who has to update, not which kinds differ (like [method GSSignon.explain]); the names go in the detail.
+# hot-script: rules runs on sign-on, a command, a notice or a log line. Per-tick work here: WRITE IT IN RUST.
 static func explain(
 	missing_there: PackedStringArray,
 	missing_here: PackedStringArray,

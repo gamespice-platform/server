@@ -421,6 +421,7 @@ func _warn_about_unknown_flags() -> void:
 
 
 ## Adds or updates an admin entry and saves.
+# hot-script: rules runs per typed command or moderation action. Per-tick work here: WRITE IT IN RUST.
 func set_admin(
 	uid: String,
 	flags: PackedStringArray,
@@ -453,6 +454,7 @@ func set_admin(
 
 ## Whether [param ctx] may write [param uid]'s entry with these powers. The [code]admin[/code]
 ## flag manages admins BELOW its holder; without this it was root, one `admin_add` away.
+# hot-script: rules runs per typed command or moderation action. Per-tick work here: WRITE IT IN RUST.
 func may_grant(
 	ctx: GSCmdContext,
 	uid: String,
@@ -490,6 +492,7 @@ func remove_admin(uid: String) -> GSResult:
 	return save_admins()
 
 
+# hot-script: rules runs per typed command or moderation action. Per-tick work here: WRITE IT IN RUST.
 func set_group(
 	name: String,
 	flags: PackedStringArray,

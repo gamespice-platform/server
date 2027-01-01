@@ -7,6 +7,7 @@ extends "res://addons/gs_server/console/gs_console_exec.gd"
 ## Executes a config file, searched through [member config_search_paths] unless the name is already a path.
 ## Missing files are no error when [param required] is false: a server that refuses to boot without an optional
 ## [code]autoexec.cfg[/code] is annoying to install.
+# hot-script: rules runs per typed command or moderation action. Per-tick work here: WRITE IT IN RUST.
 func exec_config(
 	name: String,
 	ctx: GSCmdContext = null,

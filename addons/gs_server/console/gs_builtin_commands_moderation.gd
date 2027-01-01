@@ -233,6 +233,7 @@ static func _register_moderation_silence(server: Node, console: GSConsole) -> vo
 ## Turns a command argument into an address to ban: a bare address, an [code]ip:[/code] target, or any player the targeting rules resolve.
 ## Refuses when somebody at that address outranks the caller: an address ban removes everybody behind it,
 ## so checking only the named player lets a junior admin remove a senior one via their housemate.
+# hot-script: rules runs per typed command or moderation action. Per-tick work here: WRITE IT IN RUST.
 static func _resolve_address(
 	server: Node,
 	ctx: GSCmdContext,
@@ -288,6 +289,7 @@ static func _resolve_address(
 ## Sends a listing, cut short when it is going to a chat window.
 ## A ban list is hundreds of lines and chat answers one line per message, so an unbounded listing floods the admin,
 ## and the rate limiter does not run on server messages.
+# hot-script: rules runs per typed command or moderation action. Per-tick work here: WRITE IT IN RUST.
 static func _reply_capped(
 	ctx: GSCmdContext,
 	lines: PackedStringArray,
@@ -305,6 +307,7 @@ static func _reply_capped(
 	])
 
 
+# hot-script: rules runs per typed command or moderation action. Per-tick work here: WRITE IT IN RUST.
 static func _silence(
 	server: Node,
 	ctx: GSCmdContext,

@@ -122,6 +122,7 @@ func _complete_arguments(partial: String, limit: int) -> PackedStringArray:
 
 ## Completions for one argument, as bare tokens, via the command's own completer.
 ## Public for a game with its own input box that wants tokens rather than lines.
+# hot-script: rules runs per typed command or moderation action. Per-tick work here: WRITE IT IN RUST.
 func complete_argument(
 	command_name: String,
 	partial: String,

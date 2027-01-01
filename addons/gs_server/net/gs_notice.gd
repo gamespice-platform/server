@@ -73,6 +73,7 @@ var data: Dictionary = {}
 
 
 ## A notice. Every argument but [param cue] is optional, and [param cue] may be empty.
+# hot-script: rules runs on sign-on, a command, a notice or a log line. Per-tick work here: WRITE IT IN RUST.
 static func make(
 	p_cue: StringName,
 	p_text: String = "",
@@ -87,6 +88,7 @@ static func from_wire(payload: Variant) -> GSNotice:
 	return decode(payload) as GSNotice
 
 
+# hot-script: rules runs on sign-on, a command, a notice or a log line. Per-tick work here: WRITE IT IN RUST.
 static func _log_countdown(value: float) -> void:
 	GSLog.warn("notice", "countdown of %s s refused, it is past max_seconds (%s); the notice has no countdown." % [value, max_seconds])
 

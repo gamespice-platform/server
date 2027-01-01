@@ -7,6 +7,7 @@ extends "res://addons/gs_server/console/gs_console_registry.gd"
 ## Every command a caller arriving on [param source] could reach, as plain documents, for [code]GSChatRelay.commands_fn[/code].
 ## The source gate is the one [method _run_command] applies (RCON reaches all, CHAT what chat takes, per [member chat_commands_open] and [method GSConCommand.no_chat]),
 ## so a menu built from a flag alone would hide or wrongly offer commands. It answers no permission question: the admin manager decides per line. Hidden commands are left out.
+# hot-script: rules runs per typed command or moderation action. Per-tick work here: WRITE IT IN RUST.
 func command_document(
 	source: GSCmdContext.Source = GSCmdContext.Source.CHAT
 ) -> Array[Dictionary]:

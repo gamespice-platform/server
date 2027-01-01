@@ -240,6 +240,7 @@ func allowed_platforms() -> PackedStringArray:
 
 
 ## Runs GameSpice Auth if it is present, or admits everyone as a guest. Null after rejecting the session.
+# hot-script: rules runs on sign-on, a command, a notice or a log line. Per-tick work here: WRITE IT IN RUST.
 func _authenticate(
 	session: GSClientSession,
 	payload: Dictionary
@@ -289,6 +290,7 @@ func _authenticate(
 
 ## A minimal identity for servers running without GameSpice Auth.
 ## Duck-typed to what [GSClientSession] reads. See [GSGuestIdentity].
+# hot-script: rules runs on sign-on, a command, a notice or a log line. Per-tick work here: WRITE IT IN RUST.
 func _guest_identity(
 	session: GSClientSession,
 	payload: Dictionary
@@ -392,6 +394,7 @@ func _advance_to_content(session: GSClientSession) -> void:
 ## The payload that tells a client what to download and where from.
 ## Built here because the join path and [GSGameManager] both send it; two copies of config-derived
 ## fields drifted (`content_base_urls` reached only the join path). There is one copy.
+# hot-script: rules runs on sign-on, a command, a notice or a log line. Per-tick work here: WRITE IT IN RUST.
 func content_sync_info(
 	manifest_url: String,
 	content_groups: Array,
@@ -420,6 +423,7 @@ func content_sync_info(
 
 ## A client reporting content-sync progress.
 ## Advisory (it drives `status` only), so it is clamped rather than validated.
+# hot-script: rules runs on sign-on, a command, a notice or a log line. Per-tick work here: WRITE IT IN RUST.
 func _log_ping_refusal(peer_id: int, reported: int, max_ping: int) -> void:
 	GSLog.error(CHANNEL, "ping report refused: outside 0 to sv_max_ping_report", {
 		"peer": peer_id, "ms": reported, "sv_max_ping_report": max_ping})

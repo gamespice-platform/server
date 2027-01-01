@@ -75,6 +75,7 @@ func replicated_cvar(cvar_name: String, fallback: String = "") -> String:
 	return String(replicated_cvars.get(cvar_name, fallback))
 
 
+# hot-script: rules runs on sign-on, a command, a notice or a log line. Per-tick work here: WRITE IT IN RUST.
 func _log_cvar_limits(skipped: PackedStringArray) -> void:
 	GSLog.warn(CHANNEL, "replicated cvars skipped past a limit (0 = unlimited)",
 		{"skipped": skipped.size(), "first": Array(skipped.slice(0, 8))})
@@ -92,6 +93,7 @@ func _ensure_chat() -> void:
 	add_child(_chat)
 
 
+# hot-script: rules runs on sign-on, a command, a notice or a log line. Per-tick work here: WRITE IT IN RUST.
 func _log_notice(notice: GSNotice) -> void:
 	GSLog.debug(CHANNEL, "notice", notice.describe())
 

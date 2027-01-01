@@ -33,6 +33,7 @@ static func is_this_machine(address: String) -> bool:
 ## Runs a console command as the person a uid names, and returns the reply lines.
 ## For a relay with no game connection. Permissions are the uid's own from the admin file, not ROOT's;
 ## [param source] defaults to [code]CHAT[/code], so [method GSConCommand.no_chat] commands stay withheld.
+# hot-script: rules runs on sign-on, a command, a notice or a log line. Per-tick work here: WRITE IT IN RUST.
 func run_command_as_uid(
 	uid: String,
 	command: String,
@@ -143,6 +144,7 @@ func find_sessions(target: String, caller: GSClientSession = null) -> Array[GSCl
 ## Resolves a target for an admin command, checking immunity.
 ##
 ## Fails with a showable message when nobody matched, several matched, or the target outranks the caller.
+# hot-script: rules runs on sign-on, a command, a notice or a log line. Per-tick work here: WRITE IT IN RUST.
 func resolve_target(
 	ctx: GSCmdContext,
 	target: String

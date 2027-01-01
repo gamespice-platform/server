@@ -132,6 +132,7 @@ func hook_count(name: String) -> int:
 
 ## Fires an event and returns it, so the caller can check [member GSEvent.cancelled].
 ##
+# hot-script: rules runs on sign-on, a command, a notice or a log line. Per-tick work here: WRITE IT IN RUST.
 func _log_event(name: String, reason: String) -> void:
 	if reason == "trace":
 		GSLog.trace(CHANNEL, "fire", {"event": name})

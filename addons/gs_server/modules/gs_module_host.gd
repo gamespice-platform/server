@@ -229,6 +229,7 @@ class _ScriptErrorCapture extends Logger:
 	var _errors: PackedStringArray = []
 	var _files: PackedStringArray = []
 
+	# hot-script: rules runs on sign-on, a command, a notice or a log line. Per-tick work here: WRITE IT IN RUST.
 	func _log_error(
 		_function: String, file: String, line: int, code: String, rationale: String,
 		_editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]
