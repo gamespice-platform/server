@@ -391,6 +391,5 @@ addons/gs_server/vote/gs_vote_manager.gd::cancel::hot_gdscript	13
 addons/gs_server/vote/gs_vote_manager.gd::cast_vote::hot_gdscript	19
 addons/gs_server/vote/gs_vote_manager.gd::current::hot_gdscript	1
 addons/gs_server/vote/gs_vote_manager.gd::force_finish::hot_gdscript	6
-addons/gs_server/vote/gs_vote_manager.gd::is_active::hot_gdscript	1
 addons/gs_server/vote/gs_vote_manager.gd::seconds_remaining::hot_gdscript	3
 addons/gs_server/vote/gs_vote_manager.gd::tally::hot_gdscript	8
