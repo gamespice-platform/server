@@ -55,7 +55,7 @@ func _flush_peer() -> void:
 ## Tells the server this client's scoreboard opened or closed. While it is open the server
 ## sends the roster twice a second; closed, nothing — a board nobody holds costs nothing.
 ## False when it was not sent (not connected, or a server that predates the kind).
-func want_scoreboard(open: bool) -> bool:
+func want_scoreboard(open: bool) -> bool:  # hot-script: rules not on a traced tick path (events, setup or a script override). Per-tick work here: WRITE IT IN RUST.
 	_scoreboard_held = open
 	if not _connected:
 		return false
@@ -64,7 +64,7 @@ func want_scoreboard(open: bool) -> bool:
 
 ## Asks for ONE board, leaving a held board held; a client's block list (GameSpice Chat's `sm`) uses it to learn who is here.
 ## The held state goes along, so a server that predates `once` reads "no change" instead of a close. False when not sent.
-func request_scoreboard() -> bool:
+func request_scoreboard() -> bool:  # hot-script: rules not on a traced tick path (events, setup or a script override). Per-tick work here: WRITE IT IN RUST.
 	if not _connected:
 		return false
 	return call(&"send_kind", GSEnvelope.SCOREBOARD_WANT, {"open": _scoreboard_held, "once": true, "paged": true})
