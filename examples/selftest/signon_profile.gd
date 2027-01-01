@@ -97,7 +97,7 @@ func _held() -> GSClientLink:
 	)
 
 	# A client that claims to have loaded without being sent a game must not appear.
-	held.send_kind(GSEnvelope.LOADED, {})
+	held.call(&"send_kind", GSEnvelope.LOADED, {})
 	await h._settle(0.3)
 	h._check(
 		held_session.state == GSClientSession.State.PROFILE and not spawned_names.has("HeldA"),

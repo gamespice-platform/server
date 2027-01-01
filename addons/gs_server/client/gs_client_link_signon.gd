@@ -105,7 +105,7 @@ func _on_challenge(_peer_id: int, challenge: Dictionary) -> void:
 	if gen != _load_gen or not attached:
 		return
 
-	send_kind(GSEnvelope.CREDENTIALS, payload)
+	call(&"send_kind", GSEnvelope.CREDENTIALS, payload)
 
 
 ## Whether this link's transport may carry the credential [param strategy] needs.
@@ -272,7 +272,7 @@ func _on_content_sync(_peer_id: int, info: Dictionary) -> void:
 		if gen != _load_gen:
 			return
 
-	send_kind(GSEnvelope.CONTENT_READY, {"content_key": content_key})
+	call(&"send_kind", GSEnvelope.CONTENT_READY, {"content_key": content_key})
 
 
 ## The server's `client_content` suggestion as the lowest layer of the player's download settings (a LAN mirror still wins;
@@ -337,7 +337,7 @@ func _adopt_content_bases(cloud: Object, urls: Variant) -> void:
 
 func _on_cloud_progress(p: Dictionary) -> void:
 	var fraction := float(p.get("fraction", 0.0))
-	send_kind(GSEnvelope.CONTENT_PROGRESS, {"fraction": fraction})
+	call(&"send_kind", GSEnvelope.CONTENT_PROGRESS, {"fraction": fraction})
 	download_progress.emit(fraction, _progress_text(p))
 
 

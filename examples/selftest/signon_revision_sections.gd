@@ -368,7 +368,7 @@ func _test_a_newer_client_on_an_older_server() -> void:
 		return
 
 	_check(
-		not newer.send_kind(&"skew.client_news", {"hello": true}),
+		not newer.call(&"send_kind", &"skew.client_news", {"hello": true}),
 		"the client does not send the server what it does not know"
 	)
 

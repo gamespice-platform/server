@@ -30,7 +30,7 @@ func _on_page_visibility(visible: bool) -> void:
 		{"visible": visible, "grace": background_grace_sec}
 	)
 
-	send_kind(GSEnvelope.VISIBILITY, {"visible": visible, "grace": background_grace_sec})
+	call(&"send_kind", GSEnvelope.VISIBILITY, {"visible": visible, "grace": background_grace_sec})
 
 	if visible:
 		# Coming back, the heartbeat timer resumes, but its next tick may be far off while the server
@@ -59,7 +59,7 @@ func want_scoreboard(open: bool) -> bool:
 	_scoreboard_held = open
 	if not _connected:
 		return false
-	return send_kind(GSEnvelope.SCOREBOARD_WANT, {"open": open, "paged": true})
+	return call(&"send_kind", GSEnvelope.SCOREBOARD_WANT, {"open": open, "paged": true})
 
 
 ## Asks for ONE board, leaving a held board held; a client's block list (GameSpice Chat's `sm`) uses it to learn who is here.
@@ -67,7 +67,7 @@ func want_scoreboard(open: bool) -> bool:
 func request_scoreboard() -> bool:
 	if not _connected:
 		return false
-	return send_kind(GSEnvelope.SCOREBOARD_WANT, {"open": _scoreboard_held, "once": true, "paged": true})
+	return call(&"send_kind", GSEnvelope.SCOREBOARD_WANT, {"open": _scoreboard_held, "once": true, "paged": true})
 
 
 ## The server's value of a replicated cvar, or [param fallback] when it has not said one.
