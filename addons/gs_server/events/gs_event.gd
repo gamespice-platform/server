@@ -64,6 +64,7 @@ func get_float(key: String, default: float = 0.0) -> float:
 	return default
 
 
+# hot-script: rules runs on an event. Per-tick work here: WRITE IT IN RUST.
 func get_bool(key: String, default: bool = false) -> bool:
 	var v: Variant = data.get(key)
 	if v is bool:

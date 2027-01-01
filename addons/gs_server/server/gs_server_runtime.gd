@@ -42,6 +42,7 @@ func _pend_tier_rate() -> void:
 	_pending_tickrate = rate if rate != config.tickrate else -1
 
 
+# hot-script: rules runs when the state changes. Per-tick work here: WRITE IT IN RUST.
 func _apply_tickrate() -> void:
 	var rate := config.tickrate
 
@@ -77,6 +78,7 @@ func _end_game_load() -> void:
 	call_deferred(&"_maybe_hibernate")
 
 
+# hot-script: rules runs when the state changes. Per-tick work here: WRITE IT IN RUST.
 func _maybe_hibernate() -> void:
 	if not config.hibernate_when_empty or _loading_game:
 		return
@@ -117,6 +119,7 @@ func _apply_hibernate_setting(enabled: bool) -> void:
 		_wake_from_hibernation()
 
 
+# hot-script: rules runs when the state changes. Per-tick work here: WRITE IT IN RUST.
 func _set_state(new_state: State) -> void:
 	if state == new_state:
 		return

@@ -322,6 +322,7 @@ func is_active() -> bool:
 	return not _vote.is_empty()
 
 
+# hot-script: rules read when a vote changes. Per-tick work here: WRITE IT IN RUST.
 func current() -> Dictionary:
 	return _vote
 
