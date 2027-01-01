@@ -81,11 +81,11 @@ static func make(
 	p_topic: StringName = &"",
 	p_data: Dictionary = {}
 ) -> GSNotice:
-	return decode({"cue": p_cue, "text": p_text, "seconds": p_seconds, "topic": p_topic, "data": p_data}) as GSNotice
+	return GSSimServerNotice.decode({"cue": p_cue, "text": p_text, "seconds": p_seconds, "topic": p_topic, "data": p_data}) as GSNotice
 
 
 static func from_wire(payload: Variant) -> GSNotice:
-	return decode(payload) as GSNotice
+	return GSSimServerNotice.decode(payload) as GSNotice
 
 
 # hot-script: rules runs on sign-on, a command, a notice or a log line. Per-tick work here: WRITE IT IN RUST.
