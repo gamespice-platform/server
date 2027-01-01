@@ -125,7 +125,7 @@ func find_sessions(target: String, caller: GSClientSession = null) -> Array[GSCl
 	# The account name, which is what a player is called on the site and what an
 	# appeal, a report or a ticket names them by. Their display name can be anything.
 	for session in sessions():
-		var username := session.username()
+		var username: String = session.username()
 		if username != "" and username.to_lower() == lowered:
 			return [session]
 
