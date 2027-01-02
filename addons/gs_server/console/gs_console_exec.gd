@@ -280,6 +280,10 @@ func remove_alias(name: String) -> void:
 	_operator_aliases.erase(name.to_lower())
 
 
+func aliases() -> Dictionary:
+	return _aliases
+
+
 # hot-script: rules alias check, once per typed alias command
 ## True for a name only an operator may alias: an alias expands with the rights of whoever types it,
 ## so it must not stand in for a command, a variable or an operator's alias.

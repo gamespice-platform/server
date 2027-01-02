@@ -613,7 +613,7 @@ func _test_server_limits() -> void:
 	var console := server.console
 	var player := _client_context(PackedStringArray())
 	player.source = GSCmdContext.Source.CHAT
-	var junior := _client_context(PackedStringArray([GSAdminFlags.ADMIN]))
+	var junior := _client_context(PackedStringArray([GSAdminFlags.GENERIC]))
 	for line: String in ["cvarlist", "services", "users"]:
 		_check("player refused from chat: %s" % line, not console.execute(line, player).ok)
 	_check("staff can list cvars", console.execute("cvarlist sv_", junior).ok)
