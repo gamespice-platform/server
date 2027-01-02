@@ -95,9 +95,9 @@ func resolve(session: GSClientSession) -> GSResult:
 	session.immunity = GSAdminFlags.NO_IMMUNITY
 	session.groups = PackedStringArray()
 
-	if not session.is_authenticated():
-		# An unauthenticated or guest session gets nothing. A guest uid is a random
-		# per-device string, so granting anything would grant it to anyone.
+	if not session.is_account():
+		# An unauthenticated or guest session gets nothing. A guest's uid comes from its
+		# device and its name is typed by the person, so neither can key a permission.
 		return GSResult.success(session.permissions)
 
 	var uid := session.uid()

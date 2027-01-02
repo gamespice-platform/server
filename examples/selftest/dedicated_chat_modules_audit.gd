@@ -167,8 +167,10 @@ func _test_guest_identity() -> void:
 	_check("session reads the uid", session.uid() == guest.uid)
 	_check("session sees it is not an account", not session.is_account())
 
-	# A guest must never receive admin permissions.
+	# A guest must never receive admin permissions, even when an entry names its uid.
+	server.admins._admins[guest.uid] = {"flags": ["root"], "immunity": 50}
 	server.admins.resolve(session)
+	server.admins._admins.erase(guest.uid)
 	_check("guest gets no permissions", session.permissions.is_empty())
 	_done()
 
