@@ -232,7 +232,7 @@ static func _register_admin_add(server: Node, console: GSConsole) -> void:
 			var groups := PackedStringArray()
 			var flags := PackedStringArray()
 
-			if server.admins.has_group(token):
+			if server.admins.group_names().has(token):
 				groups.append(token)
 			else:
 				flags = GSAdminFlags.parse(token)

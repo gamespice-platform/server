@@ -70,6 +70,17 @@ static func _register_moderation_banid(server: Node, console: GSConsole) -> void
 				ctx.reply("Could not read the duration '%s'." % ctx.arg(1))
 				return
 
+			# The immunity rule of resolve_target, for an account that may not be connected.
+			var rank := int(server.admins.uid_permissions(ctx.arg(0))["immunity"])
+			for session in server.sessions():
+				if session.uid() == ctx.arg(0):
+					rank = maxi(rank, session.immunity)
+			if not ctx.outranks(rank):
+				ctx.reply_error(GSResult.fail(GSError.CODE_FORBIDDEN,
+					"'%s' has equal or higher immunity than you." % ctx.arg(0),
+					"theirs %d, yours %d" % [rank, ctx.immunity]))
+				return
+
 			var res: GSResult = await server.bans.ban_uid(
 				ctx.arg(0), ctx.rest(2), duration, ctx.caller_label()
 			)

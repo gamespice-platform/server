@@ -520,3 +520,60 @@ func _test_admins_groups() -> void:
 	_check("admins listed", _run("admins").contains("backbone:alice"))
 	_check("admin_remove", admins.remove_admin("backbone:alice").ok)
 	_done()
+
+# The same console lines as a player, a junior admin and root.
+func _test_console_ranks() -> void:
+	print("")
+	_section("[console by rank]")
+	var console := server.console
+	var admins := server.admins
+
+	var player := _client_context(PackedStringArray())
+	player.source = GSCmdContext.Source.CHAT
+	player.immunity = 0
+	var junior := _client_context(PackedStringArray([GSAdminFlags.ADMIN, GSAdminFlags.BAN, GSAdminFlags.CONFIG]))
+	junior.source = GSCmdContext.Source.CHAT
+	var root := _client_context(PackedStringArray([GSAdminFlags.ROOT]))
+	root.immunity = GSAdminFlags.root_immunity()
+
+	for line: String in ["exec rank_test", "banid backbone:rank_owner", "admin_add backbone:rank_new kick"]:
+		var refused := console.execute(line, player)
+		_check("player refused: %s" % line, not refused.ok and refused.code() == GSError.CODE_FORBIDDEN)
+
+	var _group := admins.set_group("rank_helpers", PackedStringArray([GSAdminFlags.BAN]), 1)
+	console.execute("admin_add backbone:rank_helper rank_helpers", junior)
+	_check(
+		"junior admin adds an admin by group",
+		Array(admins.uid_permissions("backbone:rank_helper").get("groups", [])).has("rank_helpers")
+	)
+
+	var _owner := admins.set_admin("backbone:rank_owner", PackedStringArray([GSAdminFlags.ROOT]), 90)
+	console.execute("banid backbone:rank_owner", junior)
+	_check("junior banid refused on a senior", server.bans.check_uid("backbone:rank_owner").ok)
+	console.execute("banid backbone:rank_target", junior)
+	_check("junior banid bans a junior", not server.bans.check_uid("backbone:rank_target").ok)
+
+	# One line the junior may run (banid) and one it may not (a cvar write).
+	var dir: String = console.config_search_paths[0]
+	var file := dir.path_join("rank_test.cfg")
+	var _written := GSPaths.write_text(file, "banid backbone:rank_owner\nsv_maxplayers 23\n")
+	var before := console.find_cvar("sv_maxplayers").get_string()
+	console.execute("exec rank_test", junior)
+	_check("exec gives a junior admin no cvar rights", console.find_cvar("sv_maxplayers").get_string() == before)
+	_check("exec gives a junior admin no immunity", server.bans.check_uid("backbone:rank_owner").ok)
+	_check("junior cannot name a path", not console.exec_config(file, junior, true).ok)
+	_check("junior cannot exec another file type", not console.exec_config("admins.json", junior, true).ok)
+	_check("root over RCON cannot name a path", not console.exec_config(file, root, true).ok)
+
+	console.execute("exec rank_test", root)
+	_check("root exec runs the cvar line", console.find_cvar("sv_maxplayers").get_string() == "23")
+	_check("root exec bans a senior", not server.bans.check_uid("backbone:rank_owner").ok)
+	_check("the server's own console can name a path", console.exec_config(file, null, true).ok)
+
+	console.execute("sv_maxplayers %s" % before)
+	var _removed := DirAccess.remove_absolute(file)
+	var _unban_owner := await server.bans.unban("backbone:rank_owner")
+	var _unban_target := await server.bans.unban("backbone:rank_target")
+	var _gone := admins.remove_admin("backbone:rank_owner")
+	var _gone_helper := admins.remove_admin("backbone:rank_helper")
+	_done()
