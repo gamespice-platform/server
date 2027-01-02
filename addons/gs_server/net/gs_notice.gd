@@ -88,11 +88,6 @@ static func from_wire(payload: Variant) -> GSNotice:
 	return GSSimServerNotice.decode(payload) as GSNotice
 
 
-# hot-script: rules runs on sign-on, a command, a notice or a log line. Per-tick work here: WRITE IT IN RUST.
-static func _log_countdown(value: float) -> void:
-	GSLog.warn("notice", "countdown of %s s refused, it is past max_seconds (%s); the notice has no countdown." % [value, max_seconds])
-
-
 ## A notice that takes [param p_topic]'s line off the HUD: only the server knows a line stopped
 ## being true (a countdown called off).
 static func clear(p_topic: StringName) -> GSNotice:

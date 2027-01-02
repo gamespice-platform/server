@@ -218,11 +218,6 @@ static func _names(raw: Variant) -> PackedStringArray:
 	return out
 
 
-# hot-script: rules logs a dropped packet. Per-tick work here: WRITE IT IN RUST.
-func _log_drop(peer_id: int, kind: StringName, what: String) -> void:
-	GSLog.debug(CHANNEL, what, {"peer": peer_id, "kind": String(kind)})
-
-
 ## What to tell a player, and what to log, when two ends' kinds cannot work together. Null when they can.
 ## Says who has to update, not which kinds differ (like [method GSSignon.explain]); the names go in the detail.
 # hot-script: rules runs on sign-on, a command, a notice or a log line. Per-tick work here: WRITE IT IN RUST.

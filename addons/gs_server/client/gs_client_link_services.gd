@@ -52,33 +52,9 @@ func _flush_peer() -> void:
 	peer.poll()
 
 
-## Tells the server this client's scoreboard opened or closed. While it is open the server
-## sends the roster twice a second; closed, nothing — a board nobody holds costs nothing.
-## False when it was not sent (not connected, or a server that predates the kind).
-func want_scoreboard(open: bool) -> bool:  # hot-script: rules not on a traced tick path (events, setup or a script override). Per-tick work here: WRITE IT IN RUST.
-	_scoreboard_held = open
-	if not _connected:
-		return false
-	return call(&"send_kind", GSEnvelope.SCOREBOARD_WANT, {"open": open, "paged": true})
-
-
-## Asks for ONE board, leaving a held board held; a client's block list (GameSpice Chat's `sm`) uses it to learn who is here.
-## The held state goes along, so a server that predates `once` reads "no change" instead of a close. False when not sent.
-func request_scoreboard() -> bool:  # hot-script: rules not on a traced tick path (events, setup or a script override). Per-tick work here: WRITE IT IN RUST.
-	if not _connected:
-		return false
-	return call(&"send_kind", GSEnvelope.SCOREBOARD_WANT, {"open": _scoreboard_held, "once": true, "paged": true})
-
-
 ## The server's value of a replicated cvar, or [param fallback] when it has not said one.
 func replicated_cvar(cvar_name: String, fallback: String = "") -> String:
 	return String(replicated_cvars.get(cvar_name, fallback))
-
-
-# hot-script: rules runs on sign-on, a command, a notice or a log line. Per-tick work here: WRITE IT IN RUST.
-func _log_cvar_limits(skipped: PackedStringArray) -> void:
-	GSLog.warn(CHANNEL, "replicated cvars skipped past a limit (0 = unlimited)",
-		{"skipped": skipped.size(), "first": Array(skipped.slice(0, 8))})
 
 
 ## Creates the child that mirrors the server's chat node.
@@ -91,11 +67,6 @@ func _ensure_chat() -> void:
 	_chat.name = "Chat"
 	_chat.link = self
 	add_child(_chat)
-
-
-# hot-script: rules runs on sign-on, a command, a notice or a log line. Per-tick work here: WRITE IT IN RUST.
-func _log_notice(notice: GSNotice) -> void:
-	GSLog.debug(CHANNEL, "notice", notice.describe())
 
 
 ## The server explaining why it is about to close the connection.

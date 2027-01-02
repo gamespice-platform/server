@@ -142,14 +142,6 @@ func is_listening() -> bool:
 
 
 # hot-script: rules runs per typed command or moderation action. Per-tick work here: WRITE IT IN RUST.
-func _rcon_log(level: String, message: String, fields: Dictionary) -> void:
-	if level == "warn":
-		GSLog.warn(CHANNEL, message, fields)
-	else:
-		GSLog.debug(CHANNEL, message, fields)
-
-
-# hot-script: rules runs per typed command or moderation action. Per-tick work here: WRITE IT IN RUST.
 func _handle_auth(
 	client: Dictionary,
 	packet_id: int,

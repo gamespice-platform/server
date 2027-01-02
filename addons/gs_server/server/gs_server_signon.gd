@@ -451,10 +451,3 @@ func content_sync_info(
 
 ## A client reporting content-sync progress.
 ## Advisory (it drives `status` only), so it is clamped rather than validated.
-# hot-script: rules runs on sign-on, a command, a notice or a log line. Per-tick work here: WRITE IT IN RUST.
-func _log_ping_refusal(peer_id: int, reported: int, max_ping: int) -> void:
-	GSLog.error(CHANNEL, "ping report refused: outside 0 to sv_max_ping_report", {
-		"peer": peer_id, "ms": reported, "sv_max_ping_report": max_ping})
-
-
-

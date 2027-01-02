@@ -132,21 +132,6 @@ func hook_count(name: String) -> int:
 
 ## Fires an event and returns it, so the caller can check [member GSEvent.cancelled].
 ##
-# hot-script: rules runs on sign-on, a command, a notice or a log line. Per-tick work here: WRITE IT IN RUST.
-func _log_event(name: String, reason: String) -> void:
-	if reason == "trace":
-		GSLog.trace(CHANNEL, "fire", {"event": name})
-	elif reason == "flood":
-		GSLog.error(
-			CHANNEL,
-			"event flood: events dropped past max_events_per_frame (a hook firing the event it handles?)",
-			{"event": name, "this_frame": _fired_this_frame, "max_events_per_frame": max_events_per_frame,
-				"dropped_since_last_error": _flood_unreported, "dropped_total": dropped_events}
-		)
-	else:
-		GSLog.debug(CHANNEL, "event cancelled", {"event": name, "reason": reason})
-
-
 func total_fired() -> int:
 	return _total_fired
 

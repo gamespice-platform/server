@@ -66,16 +66,6 @@ func _exit_tree() -> void:
 
 
 
-# hot-script: rules runs on sign-on, a command, a notice or a log line. Per-tick work here: WRITE IT IN RUST.
-func _log_chat(message: String, fields: Dictionary) -> void:
-	GSLog.info(CHANNEL, message, fields)
-
-
-# hot-script: rules runs on sign-on, a command, a notice or a log line. Per-tick work here: WRITE IT IN RUST.
-func _log_throttle(session: GSClientSession) -> void:
-	GSLog.debug(CHANNEL, "chat rate limited", {"user": session.label()})
-
-
 ## Runs a chat command with the speaker's permissions.
 # hot-script: rules runs on sign-on, a command, a notice or a log line. Per-tick work here: WRITE IT IN RUST.
 func _handle_command(

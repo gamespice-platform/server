@@ -26,22 +26,6 @@ func _watch_replicated_cvars() -> void:
 		console.cvar_registered.connect(_on_replicated_cvar_registered)
 
 
-# hot-script: rules runs on sign-on, a command, a notice or a log line. Per-tick work here: WRITE IT IN RUST.
-func _log_replication(name: String, value: String, sent: int) -> void:
-	GSLog.debug(CHANNEL, "replicated cvar sent", {"cvar": name, "value": value, "clients": sent})
-
-
-# hot-script: rules runs on sign-on, a command, a notice or a log line. Per-tick work here: WRITE IT IN RUST.
-func _log_notice(notice: GSNotice, sent: int) -> void:
-	GSLog.debug(CHANNEL, "notice", {
-		"cue": String(notice.cue),
-		"topic": String(notice.topic),
-		"seconds": notice.seconds,
-		"text": notice.text,
-		"recipients": sent,
-	})
-
-
 func _send_scoreboards() -> void:
 	_broadcast_boards()
 
