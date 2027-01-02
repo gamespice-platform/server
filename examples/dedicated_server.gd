@@ -111,6 +111,7 @@ func _run_selftest() -> void:
 	await _test_bans()
 	_test_admins()
 	await _test_console_ranks()
+	_test_server_limits()
 	_test_connection_limits()
 	_test_background_grace()
 	_test_platforms()
@@ -140,6 +141,10 @@ func _run_selftest() -> void:
 	# that looks a subsystem up by name would be talking to the wrong server.
 	await _test_boot_hibernation()
 
+	server.shutdown("self-test complete")
+	await get_tree().process_frame
+	_check("shutdown stops the RCON listener", not server.rcon.is_listening())
+
 	print("")
 	# The two guards, as the last two checks. See docs/testing.md.
 	_check(
@@ -152,5 +157,4 @@ func _run_selftest() -> void:
 	)
 	print("%d passed, %d failed" % [_passed, _failed])
 
-	server.shutdown("self-test complete")
 	get_tree().quit(1 if _failed > 0 else 0)

@@ -22,6 +22,7 @@ func _on_chat_submit(peer_id: int, payload: Dictionary) -> void:
 ## Disconnects a client with a reason they will see.
 ##
 ## [param why] rides along so a version mismatch reads as that, not as a kick; see [method GSClientLink.last_error].
+# hot-script: rules moderation action
 func kick(session: GSClientSession, reason: String = "Kicked", why: GSError = null) -> GSResult:
 	if session == null or not session.is_active():
 		return GSResult.fail(GSError.CODE_INVALID, "No such player.")
@@ -32,6 +33,7 @@ func kick(session: GSClientSession, reason: String = "Kicked", why: GSError = nu
 
 	_notify_peer_disconnect(session.peer_id, reason, why)
 
+	_remember_silence(session)
 	session.transition_to(GSClientSession.State.DISCONNECTED)
 	_disconnect_peer(session.peer_id)
 
@@ -122,3 +124,24 @@ func _close_peer(peer_id: int) -> void:
 	if peer == null or peer.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED:
 		return
 	peer.disconnect_peer(peer_id)
+
+
+## uid -> the session of a player who left while silenced, for this run.
+var _silenced: Dictionary = {}  # perf-lint: allow untyped_array keyed by uid
+
+
+# hot-script: rules a mute follows the player
+func _remember_silence(session: GSClientSession) -> void:
+	if session.uid() != "" and session.is_silenced():
+		_silenced[session.uid()] = session
+
+
+# hot-script: rules a mute follows the player
+func _restore_silence(session: GSClientSession) -> void:
+	var held: GSClientSession = _silenced.get(session.uid())
+	if held == null:
+		return
+	var _was := _silenced.erase(session.uid())
+	session.muted = held.muted
+	session.gagged = held.gagged
+	session.mute_expires_at = held.mute_expires_at

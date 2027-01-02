@@ -321,7 +321,7 @@ func _add(key: String, ban: Dictionary) -> GSResult:
 			"name": ban.get("name", ""),
 		})
 
-	save_bans()
+	_save_or_log()
 	ban_added.emit(ban)
 
 	return GSResult.success(ban)
@@ -360,7 +360,7 @@ func unban(key_or_target: String, by: String = "console") -> GSResult:
 			if audit != null:
 				audit.record("unban", by, key, {})
 
-			save_bans()
+			_save_or_log()
 			ban_removed.emit(key)
 
 			return GSResult.success(key)
@@ -381,7 +381,7 @@ func lift_guest_bans(uid: String) -> void:
 				lifted = true
 	if lifted:
 		_dirty = true
-		save_bans()
+		_save_or_log()
 
 
 ## Removes expired bans from the in-memory set. Local only: a shared [GSBanStore] owns its
@@ -402,7 +402,7 @@ func _sweep() -> void:
 		_bans.erase(key)
 
 	_dirty = true
-	save_bans()
+	_save_or_log()
 
 	GSLog.debug(CHANNEL, "expired bans removed", {"count": expired.size()})
 
@@ -464,6 +464,20 @@ func refresh_bans() -> GSResult:
 		)
 
 	return GSResult.success(_bans.size())
+
+
+## True while a change to the list has not reached disk, so a restart would undo it.
+# hot-script: rules ban bookkeeping
+func is_unsaved() -> bool:
+	return _dirty
+
+
+func _save_or_log() -> void:
+	var saved := save_bans()
+	if not saved.ok:
+		GSLog.error(CHANNEL, "could not save the ban list; the change will not survive a restart", {
+			"detail": saved.error.message,
+		})
 
 
 func save_bans() -> GSResult:

@@ -308,9 +308,7 @@ func _adopt_content_bases(cloud: Object, urls: Variant) -> void:
 	elif urls is Array:
 		list = urls as Array
 
-	if list.is_empty():
-		return
-	if not (cloud.get("http_base_urls") is PackedStringArray):
+	if list.is_empty() or not (cloud.get("http_base_urls") is PackedStringArray):
 		return
 
 	var bases: PackedStringArray = cloud.get("http_base_urls")
@@ -328,6 +326,7 @@ func _adopt_content_bases(cloud: Object, urls: Variant) -> void:
 		return
 
 	cloud.set("http_base_urls", bases)
+	_adopted_bases.append_array(added)
 	GSLog.info(
 		CHANNEL,
 		"the server said where its content is",
@@ -349,3 +348,20 @@ static func _progress_text(p: Dictionary) -> String:
 	return "Downloading %s of %s" % [
 		GSPaths.format_bytes(done), GSPaths.format_bytes(total)
 	]
+
+
+## Content addresses this server added; they leave with the connection.
+var _adopted_bases := PackedStringArray()
+
+
+# hot-script: rules once per connect or disconnect
+func _drop_adopted_content_bases() -> void:
+	if _adopted_bases.is_empty():
+		return
+	var cloud := GSRegistry.get_service(cloud_service)
+	if cloud != null and cloud.get("http_base_urls") is PackedStringArray:  # perf-lint: allow dynamic_call once per connect
+		var bases: PackedStringArray = cloud.get("http_base_urls")  # perf-lint: allow dynamic_call once per connect
+		var kept := Array(bases).filter(func(url: String) -> bool: return not _adopted_bases.has(url))  # perf-lint: allow alloc once per connect
+		var left := PackedStringArray(kept)  # perf-lint: allow alloc once per connect
+		cloud.set("http_base_urls", left)  # perf-lint: allow dynamic_call once per connect
+	_adopted_bases.clear()

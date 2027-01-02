@@ -62,6 +62,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	if session == null:
 		return
 
+	_remember_silence(session)
 	session.transition_to(GSClientSession.State.DISCONNECTED)
 
 	_sessions.erase(peer_id)

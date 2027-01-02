@@ -180,10 +180,13 @@ func _apply_hibernate_setting(enabled: bool) -> void:
 		_wake_from_hibernation()
 
 
+# hot-script: rules state transition
 func _set_state(new_state: State) -> void:
 	if state == new_state:
 		return
 	state = new_state
+	if new_state == State.STOPPED and rcon != null:
+		rcon._close_all.call_deferred()  # perf-lint: allow dynamic_call once per shutdown
 	state_changed.emit(new_state)
 
 

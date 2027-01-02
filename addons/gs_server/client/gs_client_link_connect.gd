@@ -9,6 +9,7 @@ extends "res://addons/gs_server/client/gs_client_link_loading.gd"
 func connect_to_server(address: String, password: String = "") -> GSResult:
 	if _connected or _connecting:
 		disconnect_from_server()
+	_drop_adopted_content_bases()
 
 	_connect_gen += 1
 	var gen := _connect_gen
@@ -223,6 +224,7 @@ func disconnect_from_server(reason: String = "") -> void:
 	_connected = false
 	_heartbeat.stop()
 	_reset_scoreboard_state()
+	_drop_adopted_content_bases()
 
 	if _signon_watchdog != null:
 		_signon_watchdog.stop()

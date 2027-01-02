@@ -48,6 +48,7 @@ var _clients: Array[Dictionary] = []
 
 ## address -> failure count
 var _failures: Dictionary = {}
+var _failed_at: Dictionary = {}  ## address -> unix time of its last failure  # perf-lint: allow untyped_array keyed by address
 
 ## One WARN per address per [constant REFUSAL_LOG_SEC]. An internet-wide scanner dials the
 ## RCON port a handful of times in a row; a line per attempt buries the console, and the
@@ -138,7 +139,6 @@ func _start() -> GSResult:
 
 func is_listening() -> bool:
 	return _tcp != null
-
 
 
 # native-twin: GSSimServerFrame.rcon
@@ -346,7 +346,6 @@ func _flush(client: Dictionary) -> bool:  # perf-lint: allow untyped_array the c
 	return out.flush(client["tcp"], limit, client["address"])
 
 
-
 ## Reads complete packets out of the buffer, leaving any partial tail (a short read is
 ## normal). Framing: int32 size, int32 id, int32 type, body, two NULs.
 func _consume_packets(
@@ -432,6 +431,10 @@ func _handle_auth(
 	)
 
 	if not ok:
+		var now := int(Time.get_unix_time_from_system())
+		if now - int(_failed_at.get(address, now)) >= maxi(int(server.config.rcon_lockout_sec), 1):
+			_failures.erase(address)
+		_failed_at[address] = now
 		var attempts := int(_failures.get(address, 0)) + 1
 		_failures[address] = attempts
 
@@ -644,7 +647,6 @@ func _send_packet(
 	(client["out"] as Outbox).add(packet)
 
 
-
 ## Handles a command sent as plain text over WebSocket: the first message is the password,
 ## the rest are commands.
 func _handle_text_command(client: Dictionary, text: String) -> void:
@@ -659,7 +661,6 @@ func _handle_text_command(client: Dictionary, text: String) -> void:
 		return
 
 	_execute(client, 1, trimmed)
-
 
 
 func _address_allowed(address: String) -> bool:
@@ -736,8 +737,10 @@ func clear_lockout(address: String) -> void:
 	_failures.erase(host)
 
 
-
+# hot-script: rules connection teardown
 func _close_client(client: Dictionary) -> void:
+	if client["ws"] == null and client["tcp"] != null:
+		var _sent := _flush(client)  # the last reply still goes out
 	if client["ws"] != null:
 		(client["ws"] as WebSocketPeer).close()
 	var tcp: StreamPeerTCP = client["tcp"]

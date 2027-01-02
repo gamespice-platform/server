@@ -602,3 +602,75 @@ func _test_console_ranks() -> void:
 	var _gone := admins.remove_admin("backbone:rank_owner")
 	var _gone_helper := admins.remove_admin("backbone:rank_helper")
 	_done()
+
+class NamedPlayer extends RefCounted:
+	var uid := "backbone:rank_quiet"
+
+# Limits that hold across connections, restarts and bad files.
+func _test_server_limits() -> void:
+	print("")
+	_section("[limits]")
+	var console := server.console
+	var player := _client_context(PackedStringArray())
+	player.source = GSCmdContext.Source.CHAT
+	var junior := _client_context(PackedStringArray([GSAdminFlags.ADMIN]))
+	for line: String in ["cvarlist", "services", "users"]:
+		_check("player refused from chat: %s" % line, not console.execute(line, player).ok)
+	_check("staff can list cvars", console.execute("cvarlist sv_", junior).ok)
+	var found := PackedStringArray()
+	player.reply_sink = func(text: String) -> void: found.append(text)
+	console.execute("find sv_maxplayers", player)
+	_check("find shows a player no cvars", not "\n".join(found).contains("sv_maxplayers ="))
+
+	var bad_path := "user://rank_bans_bad.json"
+	var _bad := GSPaths.write_text(bad_path, "{\"bans\": []}")
+	_check("a ban list of the wrong shape fails to load", not GSBanStore.FileStore.new(bad_path)._load().ok)
+
+	var unwritable := GSBanManager.new()
+	unwritable.store = GSBanStore.FileStore.new(bad_path.path_join("bans.json"))
+	var _banned := unwritable.ban_uid("backbone:rank_lost", 0, "test", "console")
+	_check("a ban that could not be saved is known", unwritable.is_unsaved())
+	unwritable.free()
+
+	var log_path := "user://rank_audit.jsonl"
+	var audit := GSAuditLog.new()
+	audit.path_override = log_path
+	audit.mirror_to_log = false
+	audit.max_file_bytes = 64
+	var _opened := audit.open_log()
+	audit.record("ban", "console", "backbone:rank_target")
+	audit.free()
+	var aside := Array(DirAccess.get_files_at("user://")).filter(func(f: String) -> bool: return f.begins_with("rank_audit.jsonl."))
+	_check("the audit log rotates when full", not aside.is_empty())
+
+	var link := GSClientLink.new()
+	_check("a scene path cannot climb out of gs_cloud", link._resolve_scene("res://gs_cloud/../addons/x.tscn", {}) == "")
+	link.free()
+
+	var before := GSClientSession.new(9001, 9001)
+	before.identity = NamedPlayer.new()
+	before.silence(true, true)
+	server._remember_silence(before)
+	var after := GSClientSession.new(9002, 9002)
+	after.identity = NamedPlayer.new()
+	server._restore_silence(after)
+	_check("a mute and gag survive a reconnect", after.muted and after.gagged)
+
+	var allowed := server.config.join_password_max_failures
+	server.config.join_password_max_failures = 2
+	console.execute("sv_password rank_join")
+	var guesser := GSClientSession.new(9003, 9003)
+	guesser.address = "203.0.113.77"
+	guesser.local = true
+	_check("the right password is accepted", not server._password_refused(guesser, {"password": "rank_join"}))
+	for i in 2:
+		var _refused := server._password_refused(guesser, {"password": "wrong"})
+	_check("guessing locks the address out", server._password_refused(guesser, {"password": "rank_join"}))
+	server.config.join_password_max_failures = allowed
+	console.execute("sv_password \"\"")
+
+	for file: String in aside:
+		var _old := DirAccess.remove_absolute("user://".path_join(file))
+	for path: String in [bad_path, log_path]:
+		var _gone := DirAccess.remove_absolute(path)
+	_done()
