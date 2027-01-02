@@ -617,7 +617,7 @@ func _test_server_limits() -> void:
 	for line: String in ["cvarlist", "services", "users"]:
 		_check("player refused from chat: %s" % line, not console.execute(line, player).ok)
 	_check("staff can list cvars", console.execute("cvarlist sv_", junior).ok)
-	var found := PackedStringArray()
+	var found: Array[String] = []
 	player.reply_sink = func(text: String) -> void: found.append(text)
 	console.execute("find sv_maxplayers", player)
 	_check("find shows a player no cvars", not "\n".join(found).contains("sv_maxplayers ="))
@@ -628,7 +628,7 @@ func _test_server_limits() -> void:
 
 	var unwritable := GSBanManager.new()
 	unwritable.store = GSBanStore.FileStore.new(bad_path.path_join("bans.json"))
-	var _banned := unwritable.ban_uid("backbone:rank_lost", 0, "test", "console")
+	var _banned := await unwritable.ban_uid("backbone:rank_lost", "test", 0, "console")
 	_check("a ban that could not be saved is known", unwritable.is_unsaved())
 	unwritable.free()
 

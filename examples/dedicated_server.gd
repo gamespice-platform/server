@@ -111,7 +111,7 @@ func _run_selftest() -> void:
 	await _test_bans()
 	_test_admins()
 	await _test_console_ranks()
-	_test_server_limits()
+	await _test_server_limits()
 	_test_connection_limits()
 	_test_background_grace()
 	_test_platforms()
