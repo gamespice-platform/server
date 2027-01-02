@@ -121,9 +121,10 @@ func write_config(name: String = "server_saved") -> GSResult:
 	for alias in _aliases:
 		lines.append("alias %s \"%s\"" % [alias, _aliases[alias]])
 
-	var filename := name
-	if not filename.contains("."):
-		filename += ".cfg"
+	var filename := name if name.contains(".") else name + ".cfg"
+	# A save file only: a bare name, so it stays in the config directory and is never another kind of file.
+	if filename != filename.get_file() or filename.get_extension().to_lower() != "cfg":
+		return GSResult.fail(GSError.CODE_INVALID, "writeconfig takes a bare .cfg file name.")
 
 	var target := config_search_paths[0].path_join(filename)
 	var written := GSPaths.write_text(target, "\n".join(lines) + "\n")
@@ -149,7 +150,7 @@ func execute_command_line(only_cvars: bool = false) -> int:
 		if only_cvars and find_cvar(_first_token(statement)) == null:
 			continue
 
-		GSLog.info(CHANNEL, "command line", {"cmd": statement})
+		GSLog.info(CHANNEL, "command line", {"cmd": redact_line(statement)})
 		execute(statement)
 		ran += 1
 

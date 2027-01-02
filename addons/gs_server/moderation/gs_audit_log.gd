@@ -142,7 +142,7 @@ func record(
 
 ## Records a command a caller ran. Wired to [signal GSConsole.command_executed].
 ## Only commands that carry a permission are recorded, a proxy for "changes something", so `status` does not bury the record.
-func record_command(ctx: GSCmdContext, permission: String) -> void:
+func record_command(ctx: GSCmdContext, permission: String, shown_args: String) -> void:
 	if permission == "":
 		return
 
@@ -151,7 +151,7 @@ func record_command(ctx: GSCmdContext, permission: String) -> void:
 		ctx.caller_label(),
 		ctx.command,
 		{
-			"args": " ".join(Array(ctx.args)),
+			"args": shown_args,
 			"via": ctx.source_name(),
 			"address": ctx.address,
 		}

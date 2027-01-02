@@ -189,7 +189,7 @@ func _run_command(cmd: GSConCommand, ctx: GSCmdContext) -> GSResult:
 			"command",
 			{
 				"cmd": cmd.name,
-				"args": " ".join(Array(ctx.args)),
+				"args": redact_args(cmd.name, ctx.args),
 				"by": ctx.caller_label(),
 				"via": ctx.source_name(),
 			}
@@ -267,16 +267,39 @@ func clear_buffer() -> void:
 	_wait_frames = 0
 
 
-func set_alias(name: String, expansion: String) -> void:
+# hot-script: rules alias table edit, once per typed command
+## [param by_operator] marks an alias only an operator may replace; game code and configs the server runs itself are one.
+func set_alias(name: String, expansion: String, by_operator: bool = true) -> void:
 	_aliases[name.to_lower()] = expansion
+	_operator_aliases[name.to_lower()] = by_operator
 
 
+# hot-script: rules alias table edit, once per typed command
 func remove_alias(name: String) -> void:
 	_aliases.erase(name.to_lower())
+	_operator_aliases.erase(name.to_lower())
 
 
-func aliases() -> Dictionary:
-	return _aliases
+# hot-script: rules alias check, once per typed alias command
+## True for a name only an operator may alias: an alias expands with the rights of whoever types it,
+## so it must not stand in for a command, a variable or an operator's alias.
+func alias_name_reserved(name: String) -> bool:
+	return find_command(name) != null or find_cvar(name) != null or _operator_aliases.get(name.to_lower(), false)
+
+
+# hot-script: rules log masking, once per logged command
+## [param line] as it may be logged: everything after the name of a secret setting is masked.
+func redact_line(line: String) -> String:
+	var found := RegEx.create_from_string(_secret_words).search(line.to_lower())
+	if found == null or found.get_end() >= line.length():
+		return line
+	return line.substr(0, found.get_end()) + " ***"  # perf-lint: allow string_build once a logged command
+
+
+# hot-script: rules log masking, once per logged command
+## The arguments of [param command] as they may be logged.
+func redact_args(command: String, args: PackedStringArray) -> String:
+	return redact_line(command + " " + " ".join(args)).substr(command.length() + 1)  # perf-lint: allow string_build once a logged command
 
 
 ## The command name at the start of a statement, without its arguments.

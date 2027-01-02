@@ -498,7 +498,7 @@ func _execute(
 		_send_response(client, packet_id, "")
 		return
 
-	GSLog.info(CHANNEL, "rcon command", {"from": address, "cmd": trimmed})
+	GSLog.info(CHANNEL, "rcon command", {"from": address, "cmd": server.console.redact_line(trimmed)})
 	command_received.emit(address, trimmed)
 
 	var lines := PackedStringArray()

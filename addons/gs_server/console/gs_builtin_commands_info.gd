@@ -99,12 +99,17 @@ static func _register_help_listing(server: Node, console: GSConsole) -> void:
 					ctx.reply("%-20s %s" % [name, console.aliases()[name]])
 				return
 
+			var operator := ctx.is_trusted() or ctx.has_permission(GSAdminFlags.ROOT)
+			if not operator and console.alias_name_reserved(ctx.arg(0)):
+				ctx.reply("'%s' is taken; pick another alias name." % ctx.arg(0))
+				return
+
 			if ctx.argc() == 1:
 				console.remove_alias(ctx.arg(0))
 				ctx.reply("Alias '%s' removed." % ctx.arg(0))
 				return
 
-			console.set_alias(ctx.arg(0), ctx.rest(1))
+			console.set_alias(ctx.arg(0), ctx.rest(1), operator)
 			ctx.reply("Alias '%s' set." % ctx.arg(0)),
 		"Define a command alias.",
 		GSAdminFlags.CONFIG

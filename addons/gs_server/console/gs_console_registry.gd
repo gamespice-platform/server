@@ -60,6 +60,12 @@ var _commands: Dictionary = {}
 ## alias -> command string
 var _aliases: Dictionary = {}
 
+## alias -> true when only an operator may replace it.
+var _operator_aliases: Dictionary[String, bool] = {}
+
+## Regex alternation of the setting names whose values are never logged; protected cvars join it.
+var _secret_words: String = "password|query_secret"
+
 ## Alias names on the current expansion stack.
 var _expanding: Dictionary[String, bool] = {}
 
@@ -108,6 +114,8 @@ func register_cvar(cvar: GSConVar) -> GSConVar:
 		return cvar
 
 	_cvars[key] = cvar
+	if cvar.has_flag(GSConVar.FLAG_PROTECTED):
+		_secret_words += "|" + key
 	cvar.changed.connect(_on_cvar_changed.bind(cvar))
 	cvar_registered.emit(cvar)
 	return cvar

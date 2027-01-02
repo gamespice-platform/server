@@ -259,7 +259,7 @@ func run_command_as_uid(
 
 	if audit != null:
 		audit.record("command_as_uid", uid, command, {
-			"args": Array(args),
+			"args": console.redact_args(command, PackedStringArray(args)),
 			"flags": Array(held["flags"]),
 		})
 

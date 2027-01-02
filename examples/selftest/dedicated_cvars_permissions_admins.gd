@@ -570,6 +570,31 @@ func _test_console_ranks() -> void:
 	_check("root exec bans a senior", not server.bans.check_uid("backbone:rank_owner").ok)
 	_check("the server's own console can name a path", console.exec_config(file, null, true).ok)
 
+	for path: String in ["admins.json", "../rank_escape", dir.path_join("rank_escape.cfg")]:
+		_check("writeconfig refuses %s" % path.get_file(), not console.write_config(path).ok)
+	var boot_name := server.config.startup_config
+	server.config.startup_config = "rank_boot.cfg"
+	console.execute("writeconfig rank_boot", junior)
+	_check("junior cannot overwrite the startup config", not FileAccess.file_exists(dir.path_join("rank_boot.cfg")))
+	server.config.startup_config = boot_name
+
+	console.set_alias("rank_op", "status")
+	console.execute("alias status banid backbone:rank_owner", junior)
+	console.execute("alias sv_maxplayers status", junior)
+	console.execute("alias rank_op banid backbone:rank_owner", junior)
+	console.execute("alias rank_mine status", junior)
+	_check("junior cannot alias over a command", not console.aliases().has("status"))
+	_check("junior cannot alias over a cvar", not console.aliases().has("sv_maxplayers"))
+	_check("junior cannot replace an operator alias", console.aliases()["rank_op"] == "status")
+	_check("junior can still define an alias", console.aliases().get("rank_mine") == "status")
+	console.remove_alias("rank_op")
+	console.remove_alias("rank_mine")
+
+	for line: String in ["sv_password hunter2", "set sv_password hunter2", "+rcon_password hunter2"]:
+		_check("log masks %s" % line.get_slice(" ", 0), not console.redact_line(line).contains("hunter2"))
+	_check("log masks command arguments", not console.redact_args("set", PackedStringArray(["sv_password", "hunter2"])).contains("hunter2"))
+	_check("log keeps other lines", console.redact_line("sv_maxplayers 23") == "sv_maxplayers 23")
+
 	console.execute("sv_maxplayers %s" % before)
 	var _removed := DirAccess.remove_absolute(file)
 	var _unban_owner := await server.bans.unban("backbone:rank_owner")
