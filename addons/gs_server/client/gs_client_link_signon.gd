@@ -84,7 +84,7 @@ func _on_challenge(_peer_id: int, challenge: Dictionary) -> void:
 		"name": player_name,
 		# Stable per install, so a guest can be muted or kicked for a session
 		# without anything that survives a reinstall.
-		"device_id": Credentials.device_id(),
+		"device_id": Credentials.device_id_for(_last_address),
 		# What this client can say and hear. The server decides from it whether the two
 		# can play; see [GSEnvelope].
 		"kinds": envelope.advert(),

@@ -160,6 +160,13 @@ func _test_guest_identity() -> void:
 	_check("missing device id yields distinct ids", anon_a.uid != anon_b.uid)
 	_check("generated name when none given", anon_a.display_name.begins_with("Guest-"))
 
+	# What a client sends differs per server host, and only by host.
+	var creds := preload("res://addons/gs_server/client/gs_client_credentials.gd")
+	var here: String = creds.device_id_for("wss://a.example:6005/")
+	_check("same host gives the same device id", here == creds.device_id_for("A.example:7000"))
+	_check("another host gives another device id", here != creds.device_id_for("b.example:6005"))
+	_check("the install id is not what is sent", here != creds.device_id())
+
 	# The session reads identity through this surface, so it must satisfy it.
 	var session := GSClientSession.new(99, 99)
 	session.identity = guest
