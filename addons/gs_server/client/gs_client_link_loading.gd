@@ -233,7 +233,7 @@ func _resolve_scene(scene_path: String, info: Dictionary) -> String:
 
 		return "res://gs_cloud/%s/%s/%s" % [content_id, version, safe.value]
 
-	if scene_path.begins_with("res://gs_cloud/"):
+	if scene_path.begins_with("res://gs_cloud/") and GSPaths.safe_relative(scene_path.trim_prefix("res://")).ok:
 		return scene_path
 
 	GSLog.warn(

@@ -7,6 +7,8 @@ extends "res://addons/gs_server/console/gs_console_exec.gd"
 ## Executes a config file, searched through [member config_search_paths] unless the name is already a path.
 ## Missing files are no error when [param required] is false: a server that refuses to boot without an optional
 ## [code]autoexec.cfg[/code] is annoying to install.
+## [br]With no [param ctx], or a console or config one, the lines run as ROOT. Any other caller's lines run with that
+## caller's own rights, and only a [code].cfg[/code] file under [member config_search_paths] can be named.
 # hot-script: rules runs per typed command or moderation action. Per-tick work here: WRITE IT IN RUST.
 func exec_config(
 	name: String,
@@ -20,7 +22,10 @@ func exec_config(
 			"depth limit %d — a config probably execs itself" % max_exec_depth
 		)
 
-	var path := resolve_config_path(name)
+	var trusted := ctx == null or ctx.is_trusted()
+	# An untrusted caller may only name a .cfg file; one without an extension gets it in resolve_config_path.
+	var named_cfg := not name.contains(".") or name.get_extension().to_lower() == "cfg"
+	var path := resolve_config_path(name, trusted) if trusted or named_cfg else ""
 
 	if path == "":
 		if required:
@@ -38,15 +43,19 @@ func exec_config(
 
 	_exec_depth += 1
 
-	var config_ctx := GSCmdContext.new()
-	config_ctx.source = GSCmdContext.Source.CONFIG
-	# A config file on disk is as trusted as the terminal — whoever wrote it
-	# already had filesystem access to the server.
-	config_ctx.permissions = PackedStringArray([GSAdminFlags.ROOT])
-	config_ctx.immunity = GSAdminFlags.root_immunity()
-	config_ctx.address = path
-	if ctx != null:
-		config_ctx.reply_sink = ctx.reply_sink
+	# `execute` copies its template, so a remote caller's lines carry that caller's rights.
+	var config_ctx := ctx
+
+	if trusted:
+		# A config the operator runs is as trusted as the terminal: whoever wrote it
+		# already had filesystem access to the server.
+		config_ctx = GSCmdContext.new()
+		config_ctx.source = GSCmdContext.Source.CONFIG
+		config_ctx.permissions = PackedStringArray([GSAdminFlags.ROOT])
+		config_ctx.immunity = GSAdminFlags.root_immunity()
+		config_ctx.address = path
+		if ctx != null:
+			config_ctx.reply_sink = ctx.reply_sink
 
 	var lines := str(read.value).split("\n")
 	var executed := 0
@@ -67,20 +76,19 @@ func exec_config(
 	return GSResult.success(executed)
 
 
-## Finds a config file, adding [code].cfg[/code] if it has no extension.
-func resolve_config_path(name: String) -> String:
+## Finds a config file, adding [code].cfg[/code] if it has no extension. Only a trusted name may be an
+## absolute or [code]://[/code] path.
+func resolve_config_path(name: String, trusted: bool = true) -> String:
 	var filename := name
 	if not filename.contains("."):
 		filename += ".cfg"
 
-	if filename.contains("://") or filename.begins_with("/"):
+	if trusted and (filename.contains("://") or filename.begins_with("/")):
 		return filename if FileAccess.file_exists(filename) else ""
 
 	var safe := GSPaths.safe_relative(filename)
 	if not safe.ok:
-		# `exec` is reachable over RCON, so its argument is attacker-controlled on
-		# a server whose password has leaked. A traversal here would read
-		# arbitrary files and echo them as command errors.
+		# `exec` is reachable over RCON and chat, so the name stays inside the search paths.
 		GSLog.warn(
 			CHANNEL, "refused an unsafe config path", {"name": name}
 		)
@@ -114,9 +122,10 @@ func write_config(name: String = "server_saved") -> GSResult:
 	for alias in _aliases:
 		lines.append("alias %s \"%s\"" % [alias, _aliases[alias]])
 
-	var filename := name
-	if not filename.contains("."):
-		filename += ".cfg"
+	var filename := name if name.contains(".") else name + ".cfg"
+	# A save file only: a bare name, so it stays in the config directory and is never another kind of file.
+	if filename != filename.get_file() or filename.get_extension().to_lower() != "cfg":
+		return GSResult.fail(GSError.CODE_INVALID, "writeconfig takes a bare .cfg file name.")
 
 	var target := config_search_paths[0].path_join(filename)
 	var written := GSPaths.write_text(target, "\n".join(lines) + "\n")
@@ -142,7 +151,7 @@ func execute_command_line(only_cvars: bool = false) -> int:
 		if only_cvars and find_cvar(_first_token(statement)) == null:
 			continue
 
-		GSLog.info(CHANNEL, "command line", {"cmd": statement})
+		GSLog.info(CHANNEL, "command line", {"cmd": redact_line(statement)})
 		execute(statement)
 		ran += 1
 

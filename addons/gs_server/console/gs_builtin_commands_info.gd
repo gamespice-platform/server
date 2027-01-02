@@ -50,9 +50,10 @@ static func _register_help(server: Node, console: GSConsole) -> void:
 					ctx.reply("  " + cmd.describe_line())
 					found += 1
 
+			var staff := ctx.is_trusted() or ctx.has_permission(GSAdminFlags.GENERIC)
 			for name in console.cvar_names():
 				var cvar := console.find_cvar(name)
-				if cvar.has_flag(GSConVar.FLAG_HIDDEN):
+				if not staff or cvar.has_flag(GSConVar.FLAG_HIDDEN):
 					continue
 				if name.contains(needle) or cvar.description.to_lower().contains(needle):
 					ctx.reply("  " + cvar.describe_line())
@@ -81,7 +82,8 @@ static func _register_help_listing(server: Node, console: GSConsole) -> void:
 				shown += 1
 
 			ctx.reply("%d variable(s)." % shown),
-		"List console variables."
+		"List console variables.",
+		GSAdminFlags.GENERIC
 	).with_usage("[filter]")
 
 	console.command(
@@ -99,12 +101,17 @@ static func _register_help_listing(server: Node, console: GSConsole) -> void:
 					ctx.reply("%-20s %s" % [name, console.aliases()[name]])
 				return
 
+			var operator := ctx.is_trusted() or ctx.has_permission(GSAdminFlags.ROOT)
+			if not operator and console.alias_name_reserved(ctx.arg(0)):
+				ctx.reply("'%s' is taken; pick another alias name." % ctx.arg(0))
+				return
+
 			if ctx.argc() == 1:
 				console.remove_alias(ctx.arg(0))
 				ctx.reply("Alias '%s' removed." % ctx.arg(0))
 				return
 
-			console.set_alias(ctx.arg(0), ctx.rest(1))
+			console.set_alias(ctx.arg(0), ctx.rest(1), operator)
 			ctx.reply("Alias '%s' set." % ctx.arg(0)),
 		"Define a command alias.",
 		GSAdminFlags.CONFIG
@@ -143,7 +150,8 @@ static func _register_status(server: Node, console: GSConsole) -> void:
 				int(env["skipped_sends"]), int(env["dropped_arrivals"]),
 			])
 			ctx.reply_lines(server.envelope.describe_lines()),
-		"Show the signon revision and the kinds a client has to match."
+		"Show the signon revision and the kinds a client has to match.",
+		GSAdminFlags.GENERIC
 	)
 	_register_status_services(server, console)
 
@@ -173,21 +181,24 @@ static func _register_status_services(server: Node, console: GSConsole) -> void:
 
 			if server.events != null:
 				ctx.reply("events     %d fired" % server.events.total_fired()),
-		"Show performance counters."
+		"Show performance counters.",
+		GSAdminFlags.GENERIC
 	)
 
 	console.command(
 		"platform",
 		func(ctx: GSCmdContext) -> void:
 			ctx.reply_lines(GSPlatform.describe_lines()),
-		"Show what this build can do."
+		"Show what this build can do.",
+		GSAdminFlags.GENERIC
 	)
 
 	console.command(
 		"services",
 		func(ctx: GSCmdContext) -> void:
 			ctx.reply_lines(GSRegistry.describe_lines()),
-		"List registered services."
+		"List registered services.",
+		GSAdminFlags.GENERIC
 	)
 
 
@@ -210,7 +221,7 @@ static func _register_players(server: Node, console: GSConsole) -> void:
 				])
 			ctx.reply("%d connected." % sessions.size()),
 		"List connected players with their account ids."
-	)
+	).no_chat()
 
 	console.command(
 		"kick",

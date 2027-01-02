@@ -123,15 +123,40 @@ func _accept_hello(session: GSClientSession, peer_id: int, payload: Dictionary) 
 	return true
 
 
+## address -> wrong join passwords left to it.
+var _password_limiter: GSRateLimiter = null
+
+
+## Null when unlimited.
+# hot-script: rules sign-on check
+func _password_guesses() -> GSRateLimiter:
+	var allowed := config.join_password_max_failures
+	var window := config.join_password_lockout_sec
+	if allowed <= 0 or window <= 0.0:
+		return null
+	if _password_limiter == null:
+		_password_limiter = GSRateLimiter.new(float(allowed) / window, float(allowed))
+		_password_limiter.idle_eviction_sec = window
+	return _password_limiter
+
+
 ## True (and the session rejected) when the server has a password and the payload's differs.
 ## Checked before authentication so an unauthenticated client cannot probe the auth path.
+# hot-script: rules sign-on check
 func _password_refused(session: GSClientSession, payload: Dictionary) -> bool:
 	var server_password := _cv_password.get_string()
 	if server_password == "":
 		return false
+	var host := GSBanManager.normalise_address(session.address)
+	var guesses := _password_guesses()
+	if guesses != null and not guesses.peek(host):
+		_reject_session(session, "Too many wrong passwords. Try again later.")
+		return true
 	var supplied := str(payload.get("password", ""))
 	if GSHash.constant_time_equal(supplied.to_utf8_buffer(), server_password.to_utf8_buffer()):
 		return false
+	if guesses != null:
+		guesses.allow(host)
 	GSLog.info(CHANNEL, "wrong server password", {"userid": session.userid, "from": session.address})
 	_reject_session(session, "Incorrect server password.")
 	return true
@@ -140,6 +165,7 @@ func _password_refused(session: GSClientSession, payload: Dictionary) -> bool:
 ## Puts an authenticated session in [constant GSClientSession.State.PROFILE] and lets it
 ## through at once unless something holds it. A stage, not a spawn hook: it is the last point at
 ## which a refusal takes nothing back. Holders claim it synchronously from [signal client_state_changed].
+# hot-script: rules sign-on stage
 func _enter_profile(session: GSClientSession) -> void:
 	# The credentials handler awaited authentication; the player may have gone meanwhile.
 	if not session.is_active():
@@ -147,6 +173,8 @@ func _enter_profile(session: GSClientSession) -> void:
 
 	if not session.transition_to(GSClientSession.State.PROFILE):
 		return
+
+	_restore_silence(session)
 
 	client_state_changed.emit(session)
 

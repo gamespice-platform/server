@@ -22,3 +22,24 @@ func _close_peer(peer_id: int) -> void:
 	if peer == null or peer.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED:
 		return
 	peer.disconnect_peer(peer_id)
+
+
+## uid -> the session of a player who left while silenced, for this run.
+var _silenced: Dictionary = {}  # perf-lint: allow untyped_array keyed by uid
+
+
+# hot-script: rules a mute follows the player
+func _remember_silence(session: GSClientSession) -> void:
+	if session.uid() != "" and session.is_silenced():
+		_silenced[session.uid()] = session
+
+
+# hot-script: rules a mute follows the player
+func _restore_silence(session: GSClientSession) -> void:
+	var held: GSClientSession = _silenced.get(session.uid())
+	if held == null:
+		return
+	var _was := _silenced.erase(session.uid())
+	session.muted = held.muted
+	session.gagged = held.gagged
+	session.mute_expires_at = held.mute_expires_at

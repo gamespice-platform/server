@@ -84,7 +84,7 @@ func _on_challenge(_peer_id: int, challenge: Dictionary) -> void:
 		"name": player_name,
 		# Stable per install, so a guest can be muted or kicked for a session
 		# without anything that survives a reinstall.
-		"device_id": Credentials.device_id(),
+		"device_id": Credentials.device_id_for(_last_address),
 		# What this client can say and hear. The server decides from it whether the two
 		# can play; see [GSEnvelope].
 		"kinds": envelope.advert(),
@@ -308,9 +308,7 @@ func _adopt_content_bases(cloud: Object, urls: Variant) -> void:
 	elif urls is Array:
 		list = urls as Array
 
-	if list.is_empty():
-		return
-	if not (cloud.get("http_base_urls") is PackedStringArray):
+	if list.is_empty() or not (cloud.get("http_base_urls") is PackedStringArray):
 		return
 
 	var bases: PackedStringArray = cloud.get("http_base_urls")
@@ -328,6 +326,7 @@ func _adopt_content_bases(cloud: Object, urls: Variant) -> void:
 		return
 
 	cloud.set("http_base_urls", bases)
+	_adopted_bases.append_array(added)
 	GSLog.info(
 		CHANNEL,
 		"the server said where its content is",

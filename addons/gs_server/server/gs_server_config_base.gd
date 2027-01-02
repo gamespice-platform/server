@@ -159,6 +159,14 @@ extends GSConfig
 ## Seconds an address is locked out for.
 @export_range(10.0, 86400.0, 10.0) var rcon_lockout_sec: float = 600.0
 
+@export_group("Join password")
+
+## Wrong join passwords an address may send before it is refused for a while. 0 = unlimited.
+@export var join_password_max_failures: int = 10
+
+## Seconds over which that allowance refills.
+@export var join_password_lockout_sec: float = 300.0
+
 @export_group("Query")
 
 ## Answer the dot query protocol. Safe on by default: every UDP query gets an address-bound challenge before any payload,

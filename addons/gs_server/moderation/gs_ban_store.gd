@@ -160,7 +160,9 @@ class FileStore extends GSBanStore:
 
 		var entries: Variant = (data as Dictionary).get("bans", {})
 		if not (entries is Dictionary):
-			return GSResult.success({})
+			return GSResult.fail(
+				GSError.CODE_PARSE, "The ban list's \"bans\" must be a JSON object."
+			)
 
 		var out := {}
 		for key in (entries as Dictionary):

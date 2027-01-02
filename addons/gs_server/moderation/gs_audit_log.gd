@@ -23,6 +23,10 @@ signal action_recorded(entry: Dictionary)
 ## Entries kept in memory for the `audit` console command; the file is the record.
 @export_range(0, 10000, 10) var recent_limit: int = 200
 
+## At this size the file is set aside as `<path>.<unix time>-<ticks>` and a new one begun.
+## Nothing is deleted. 0 = never.
+@export var max_file_bytes: int = 16 * 1024 * 1024
+
 var _recent: Array[Dictionary] = []
 var _file: FileAccess = null
 var _path: String = ""
@@ -143,7 +147,7 @@ func record(
 
 ## Records a command a caller ran. Wired to [signal GSConsole.command_executed].
 ## Only commands that carry a permission are recorded, a proxy for "changes something", so `status` does not bury the record.
-func record_command(ctx: GSCmdContext, permission: String) -> void:
+func record_command(ctx: GSCmdContext, permission: String, shown_args: String) -> void:
 	if permission == "":
 		return
 
@@ -152,13 +156,14 @@ func record_command(ctx: GSCmdContext, permission: String) -> void:
 		ctx.caller_label(),
 		ctx.command,
 		{
-			"args": " ".join(Array(ctx.args)),
+			"args": shown_args,
 			"via": ctx.source_name(),
 			"address": ctx.address,
 		}
 	)
 
 
+# hot-script: rules once per admin action
 func _append(entry: Dictionary) -> void:
 	if _file == null:
 		return
@@ -168,6 +173,7 @@ func _append(entry: Dictionary) -> void:
 	# Flushed per entry. An audit log that loses the last few actions to a crash is
 	# missing exactly the actions somebody is asking about.
 	_file.flush()
+	_rotate_if_full()
 	GSWeb.sync_filesystem()
 
 	if _file.get_error() != OK and not _write_failed:
@@ -180,6 +186,17 @@ func _append(entry: Dictionary) -> void:
 			{"path": _path, "error": error_string(_file.get_error())}
 		)
 
+
+
+# hot-script: rules once per audit entry
+func _rotate_if_full() -> void:
+	if max_file_bytes <= 0 or _file.get_length() < max_file_bytes:
+		return
+	_file.close()
+	_file = null
+	var aside := "%s.%d-%d" % [_path, int(Time.get_unix_time_from_system()), Time.get_ticks_usec()]  # perf-lint: allow string_build once a rotation
+	var _moved := DirAccess.rename_absolute(_path, aside)
+	var _reopened := _open()
 
 
 ## Recent entries, newest last.

@@ -9,6 +9,7 @@ extends "res://addons/gs_server/client/gs_client_link_loading.gd"
 func connect_to_server(address: String, password: String = "") -> GSResult:
 	if _connected or _connecting:
 		disconnect_from_server()
+	_drop_adopted_content_bases()
 
 	_connect_gen += 1
 	var gen := _connect_gen
@@ -223,6 +224,7 @@ func disconnect_from_server(reason: String = "") -> void:
 	_connected = false
 	_heartbeat.stop()
 	_reset_scoreboard_state()
+	_drop_adopted_content_bases()
 
 	if _signon_watchdog != null:
 		_signon_watchdog.stop()
@@ -301,3 +303,20 @@ func _on_server_disconnected() -> void:
 	if not _reason_reported:
 		_reason_reported = true
 		disconnected.emit("Connection to the server was lost.")
+
+
+## Content addresses this server added; they leave with the connection.
+var _adopted_bases := PackedStringArray()
+
+
+# hot-script: rules once per connect or disconnect
+func _drop_adopted_content_bases() -> void:
+	if _adopted_bases.is_empty():
+		return
+	var cloud := GSRegistry.get_service(cloud_service)
+	if cloud != null and cloud.get("http_base_urls") is PackedStringArray:  # perf-lint: allow dynamic_call once per connect
+		var bases: PackedStringArray = cloud.get("http_base_urls")  # perf-lint: allow dynamic_call once per connect
+		var kept := Array(bases).filter(func(url: String) -> bool: return not _adopted_bases.has(url))  # perf-lint: allow alloc once per connect
+		var left := PackedStringArray(kept)  # perf-lint: allow alloc once per connect
+		cloud.set("http_base_urls", left)  # perf-lint: allow dynamic_call once per connect
+	_adopted_bases.clear()

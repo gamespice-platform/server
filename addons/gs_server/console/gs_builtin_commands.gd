@@ -94,7 +94,12 @@ static func _register_config(server: Node, console: GSConsole) -> void:
 	console.command(
 		"writeconfig",
 		func(ctx: GSCmdContext) -> void:
-			var res := console.write_config(ctx.arg(0, "server_saved"))
+			var name := ctx.arg(0, "server_saved")
+			var file := (name if name.contains(".") else name + ".cfg").to_lower()
+			if file in [server.config.startup_config.to_lower(), server.config.autoexec_config.to_lower()] and not (ctx.is_trusted() or ctx.has_permission(GSAdminFlags.ROOT)):
+				ctx.reply("Only an operator may overwrite %s." % name)
+				return
+			var res := console.write_config(name)
 			if not res.ok:
 				ctx.reply_error(res)
 				return

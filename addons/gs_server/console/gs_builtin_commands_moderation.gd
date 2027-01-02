@@ -34,6 +34,7 @@ static func _register_moderation(server: Node, console: GSConsole) -> void:
 			if not banned.ok:
 				ctx.reply_error(banned)
 				return
+			_warn_unsaved(server, ctx)
 
 			server.kick(session, "Banned: %s" % reason)
 
@@ -70,13 +71,24 @@ static func _register_moderation_banid(server: Node, console: GSConsole) -> void
 				ctx.reply("Could not read the duration '%s'." % ctx.arg(1))
 				return
 
+			# The immunity rule of resolve_target, for an account that may not be connected.
+			var rank := int(server.admins.uid_permissions(ctx.arg(0))["immunity"])
+			for session in server.sessions():
+				if session.uid() == ctx.arg(0):
+					rank = maxi(rank, session.immunity)
+			if not ctx.outranks(rank):
+				ctx.reply_error(GSResult.fail(GSError.CODE_FORBIDDEN,
+					"'%s' has equal or higher immunity than you." % ctx.arg(0),
+					"theirs %d, yours %d" % [rank, ctx.immunity]))
+				return
+
 			var res: GSResult = await server.bans.ban_uid(
 				ctx.arg(0), ctx.rest(2), duration, ctx.caller_label()
 			)
 			if not res.ok:
 				ctx.reply_error(res)
 				return
-
+			_warn_unsaved(server, ctx)
 			var removed: int = server.enforce_bans()
 
 			ctx.reply("Banned account %s (%s).%s" % [
@@ -114,7 +126,7 @@ static func _register_moderation_banid(server: Node, console: GSConsole) -> void
 			if not res.ok:
 				ctx.reply_error(res)
 				return
-
+			_warn_unsaved(server, ctx)
 			# Everybody at the address, not just whoever was named: an address ban that
 			# leaves the banned player in the game until they choose to leave looks
 			# exactly like a ban that did not work.
@@ -140,7 +152,8 @@ static func _register_moderation_unban(server: Node, console: GSConsole) -> void
 			if not res.ok:
 				ctx.reply_error(res)
 				return
-			ctx.reply("Lifted ban %s." % res.value),
+			ctx.reply("Lifted ban %s." % res.value)
+			_warn_unsaved(server, ctx),
 		"Lift a ban.",
 		GSAdminFlags.UNBAN
 	).with_usage("<uid|address|key>").with_args(1, 1).with_chat()
@@ -346,3 +359,9 @@ static func _silence(
 			"duration_sec": duration,
 			"reason": ctx.rest(2),
 		})
+
+
+# hot-script: rules command reply
+static func _warn_unsaved(server: Node, ctx: GSCmdContext) -> void:
+	if server.bans.is_unsaved():
+		ctx.reply("Warning: the ban list could not be saved; this change will not survive a restart.")

@@ -485,7 +485,7 @@ static func _script_class_exists(name: String) -> bool:
 func _on_command_for_audit(ctx: GSCmdContext) -> void:
 	var cmd := console.find_command(ctx.command)
 	if cmd != null:
-		audit.record_command(ctx, cmd.permission)
+		audit.record_command(ctx, cmd.permission, console.redact_args(cmd.name, ctx.args))
 
 
 func _start_listening() -> GSResult:

@@ -47,6 +47,7 @@ var _clients: Array[Dictionary] = []
 
 ## address -> failure count
 var _failures: Dictionary = {}
+var _failed_at: Dictionary = {}  ## address -> unix time of its last failure  # perf-lint: allow untyped_array keyed by address
 
 ## One WARN per address per [constant REFUSAL_LOG_SEC]. An internet-wide scanner dials the
 ## RCON port a handful of times in a row; a line per attempt buries the console, and the
@@ -169,6 +170,10 @@ func _handle_auth(
 	)
 
 	if not ok:
+		var now := int(Time.get_unix_time_from_system())
+		if now - int(_failed_at.get(address, now)) >= maxi(int(server.config.rcon_lockout_sec), 1):
+			_failures.erase(address)
+		_failed_at[address] = now
 		var attempts := int(_failures.get(address, 0)) + 1
 		_failures[address] = attempts
 
@@ -236,7 +241,7 @@ func _execute(
 		_send_response(client, packet_id, "")
 		return
 
-	GSLog.info(CHANNEL, "rcon command", {"from": address, "cmd": trimmed})
+	GSLog.info(CHANNEL, "rcon command", {"from": address, "cmd": server.console.redact_line(trimmed)})
 	command_received.emit(address, trimmed)
 
 	var lines := PackedStringArray()

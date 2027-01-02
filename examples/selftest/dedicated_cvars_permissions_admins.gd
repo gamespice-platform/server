@@ -520,3 +520,157 @@ func _test_admins_groups() -> void:
 	_check("admins listed", _run("admins").contains("backbone:alice"))
 	_check("admin_remove", admins.remove_admin("backbone:alice").ok)
 	_done()
+
+# The same console lines as a player, a junior admin and root.
+func _test_console_ranks() -> void:
+	print("")
+	_section("[console by rank]")
+	var console := server.console
+	var admins := server.admins
+
+	var player := _client_context(PackedStringArray())
+	player.source = GSCmdContext.Source.CHAT
+	player.immunity = 0
+	var junior := _client_context(PackedStringArray([GSAdminFlags.ADMIN, GSAdminFlags.BAN, GSAdminFlags.CONFIG]))
+	junior.source = GSCmdContext.Source.CHAT
+	var root := _client_context(PackedStringArray([GSAdminFlags.ROOT]))
+	root.immunity = GSAdminFlags.root_immunity()
+
+	for line: String in ["exec rank_test", "banid backbone:rank_owner", "admin_add backbone:rank_new kick"]:
+		var refused := console.execute(line, player)
+		_check("player refused: %s" % line, not refused.ok and refused.code() == GSError.CODE_FORBIDDEN)
+
+	var _group := admins.set_group("rank_helpers", PackedStringArray([GSAdminFlags.BAN]), 1)
+	console.execute("admin_add backbone:rank_helper rank_helpers", junior)
+	_check(
+		"junior admin adds an admin by group",
+		Array(admins.uid_permissions("backbone:rank_helper").get("groups", [])).has("rank_helpers")
+	)
+
+	var _owner := admins.set_admin("backbone:rank_owner", PackedStringArray([GSAdminFlags.ROOT]), 90)
+	console.execute("banid backbone:rank_owner", junior)
+	_check("junior banid refused on a senior", server.bans.check_uid("backbone:rank_owner").ok)
+	console.execute("banid backbone:rank_target", junior)
+	_check("junior banid bans a junior", not server.bans.check_uid("backbone:rank_target").ok)
+
+	# One line the junior may run (banid) and one it may not (a cvar write).
+	var dir: String = console.config_search_paths[0]
+	var file := dir.path_join("rank_test.cfg")
+	var _written := GSPaths.write_text(file, "banid backbone:rank_owner\nsv_maxplayers 23\n")
+	var before := console.find_cvar("sv_maxplayers").get_string()
+	console.execute("exec rank_test", junior)
+	_check("exec gives a junior admin no cvar rights", console.find_cvar("sv_maxplayers").get_string() == before)
+	_check("exec gives a junior admin no immunity", server.bans.check_uid("backbone:rank_owner").ok)
+	_check("junior cannot name a path", not console.exec_config(file, junior, true).ok)
+	_check("junior cannot exec another file type", not console.exec_config("admins.json", junior, true).ok)
+	_check("root over RCON cannot name a path", not console.exec_config(file, root, true).ok)
+
+	console.execute("exec rank_test", root)
+	_check("root exec runs the cvar line", console.find_cvar("sv_maxplayers").get_string() == "23")
+	_check("root exec bans a senior", not server.bans.check_uid("backbone:rank_owner").ok)
+	_check("the server's own console can name a path", console.exec_config(file, null, true).ok)
+
+	for path: String in ["admins.json", "../rank_escape", dir.path_join("rank_escape.cfg")]:
+		_check("writeconfig refuses %s" % path.get_file(), not console.write_config(path).ok)
+	var boot_name := server.config.startup_config
+	server.config.startup_config = "rank_boot.cfg"
+	console.execute("writeconfig rank_boot", junior)
+	_check("junior cannot overwrite the startup config", not FileAccess.file_exists(dir.path_join("rank_boot.cfg")))
+	server.config.startup_config = boot_name
+
+	console.set_alias("rank_op", "status")
+	console.execute("alias status banid backbone:rank_owner", junior)
+	console.execute("alias sv_maxplayers status", junior)
+	console.execute("alias rank_op banid backbone:rank_owner", junior)
+	console.execute("alias rank_mine status", junior)
+	_check("junior cannot alias over a command", not console.aliases().has("status"))
+	_check("junior cannot alias over a cvar", not console.aliases().has("sv_maxplayers"))
+	_check("junior cannot replace an operator alias", console.aliases()["rank_op"] == "status")
+	_check("junior can still define an alias", console.aliases().get("rank_mine") == "status")
+	console.remove_alias("rank_op")
+	console.remove_alias("rank_mine")
+
+	for line: String in ["sv_password hunter2", "set sv_password hunter2", "+rcon_password hunter2"]:
+		_check("log masks %s" % line.get_slice(" ", 0), not console.redact_line(line).contains("hunter2"))
+	_check("log masks command arguments", not console.redact_args("set", PackedStringArray(["sv_password", "hunter2"])).contains("hunter2"))
+	_check("log keeps other lines", console.redact_line("sv_maxplayers 23") == "sv_maxplayers 23")
+
+	console.execute("sv_maxplayers %s" % before)
+	var _removed := DirAccess.remove_absolute(file)
+	var _unban_owner := await server.bans.unban("backbone:rank_owner")
+	var _unban_target := await server.bans.unban("backbone:rank_target")
+	var _gone := admins.remove_admin("backbone:rank_owner")
+	var _gone_helper := admins.remove_admin("backbone:rank_helper")
+	_done()
+
+class NamedPlayer extends RefCounted:
+	var uid := "backbone:rank_quiet"
+
+# Limits that hold across connections, restarts and bad files.
+func _test_server_limits() -> void:
+	print("")
+	_section("[limits]")
+	var console := server.console
+	var player := _client_context(PackedStringArray())
+	player.source = GSCmdContext.Source.CHAT
+	var junior := _client_context(PackedStringArray([GSAdminFlags.GENERIC]))
+	for line: String in ["cvarlist", "services", "users"]:
+		_check("player refused from chat: %s" % line, not console.execute(line, player).ok)
+	_check("staff can list cvars", console.execute("cvarlist sv_", junior).ok)
+	var found: Array[String] = []
+	player.reply_sink = func(text: String) -> void: found.append(text)
+	console.execute("find sv_maxplayers", player)
+	_check("find shows a player no cvars", not "\n".join(found).contains("sv_maxplayers ="))
+
+	var bad_path := "user://rank_bans_bad.json"
+	var _bad := GSPaths.write_text(bad_path, "{\"bans\": []}")
+	_check("a ban list of the wrong shape fails to load", not GSBanStore.FileStore.new(bad_path)._load().ok)
+
+	var unwritable := GSBanManager.new()
+	unwritable.store = GSBanStore.FileStore.new(bad_path.path_join("bans.json"))
+	var _banned := await unwritable.ban_uid("backbone:rank_lost", "test", 0, "console")
+	_check("a ban that could not be saved is known", unwritable.is_unsaved())
+	unwritable.free()
+
+	var log_path := "user://rank_audit.jsonl"
+	var audit := GSAuditLog.new()
+	audit.path_override = log_path
+	audit.mirror_to_log = false
+	audit.max_file_bytes = 64
+	var _opened := audit.open_log()
+	audit.record("ban", "console", "backbone:rank_target")
+	audit.free()
+	var aside := Array(DirAccess.get_files_at("user://")).filter(func(f: String) -> bool: return f.begins_with("rank_audit.jsonl."))
+	_check("the audit log rotates when full", not aside.is_empty())
+
+	var link := GSClientLink.new()
+	_check("a scene path cannot climb out of gs_cloud", link._resolve_scene("res://gs_cloud/../addons/x.tscn", {}) == "")
+	link.free()
+
+	var before := GSClientSession.new(9001, 9001)
+	before.identity = NamedPlayer.new()
+	before.silence(true, true)
+	server._remember_silence(before)
+	var after := GSClientSession.new(9002, 9002)
+	after.identity = NamedPlayer.new()
+	server._restore_silence(after)
+	_check("a mute and gag survive a reconnect", after.muted and after.gagged)
+
+	var allowed := server.config.join_password_max_failures
+	server.config.join_password_max_failures = 2
+	console.execute("sv_password rank_join")
+	var guesser := GSClientSession.new(9003, 9003)
+	guesser.address = "203.0.113.77"
+	guesser.local = true
+	_check("the right password is accepted", not server._password_refused(guesser, {"password": "rank_join"}))
+	for i in 2:
+		var _refused := server._password_refused(guesser, {"password": "wrong"})
+	_check("guessing locks the address out", server._password_refused(guesser, {"password": "rank_join"}))
+	server.config.join_password_max_failures = allowed
+	console.execute("sv_password \"\"")
+
+	for file: String in aside:
+		var _old := DirAccess.remove_absolute("user://".path_join(file))
+	for path: String in [bad_path, log_path]:
+		var _gone := DirAccess.remove_absolute(path)
+	_done()

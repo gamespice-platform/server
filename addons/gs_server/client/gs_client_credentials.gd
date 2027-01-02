@@ -180,6 +180,14 @@ func _issuer_url() -> String:
 	return str(url) if url != null else ""
 
 
+## The id sent to the server dialled at [param address]: different for every host, so two servers
+## cannot match the same install. The port and scheme do not change it.
+# hot-script: rules once per connection, no loop
+static func device_id_for(address: String) -> String:
+	var host := str(GSTransport.normalise_address(address, 0)["host"]).to_lower()  # perf-lint: allow string_build once per connect
+	return GSHash.sha256_text("%s|%s" % [device_id(), host])  # perf-lint: allow string_build once per connect
+
+
 static func device_id() -> String:
 	# GSPlatform, not OS.get_unique_id(), which pushes an engine error on web and iOS.
 	var unique := GSPlatform.unique_id()
